@@ -120,7 +120,7 @@ def test_browser_extension_payloads_use_memory_insert_contract(
     client = _client(tmp_path, monkeypatch)
     payload = _extension_payload(source=source)
 
-    response = client.post("/memory/insert", json=payload, headers=_headers())
+    response = client.post("/memory/save", json=payload, headers=_headers())
 
     assert response.status_code == 200, response.text
     assert response.headers["access-control-allow-origin"] == EXTENSION_ORIGIN
@@ -136,7 +136,7 @@ def test_browser_extension_cors_preflight_allows_configured_extension_origin(
     client = _client(tmp_path, monkeypatch)
 
     response = client.options(
-        "/memory/insert",
+        "/memory/save",
         headers={
             "Origin": EXTENSION_ORIGIN,
             "Access-Control-Request-Method": "POST",
@@ -157,12 +157,14 @@ def test_browser_extension_raw_capture_artifacts_are_rejected(
     payload["metadata"]["selector_evidence"] = {"message": "[data-testid='conversation']"}
     payload["raw_html"] = "<main>raw chat page</main>"
 
-    response = client.post("/memory/insert", json=payload, headers=_headers())
+    response = client.post("/memory/save", json=payload, headers=_headers())
 
     assert response.status_code == 400
-    assert "raw browser capture artifacts" in response.json()["detail"]
-    assert "$.raw_html" in response.json()["detail"]
-    assert "$.metadata.selector_evidence" in response.json()["detail"]
+    detail = response.json()["detail"]
+    assert detail["error_code"] == "invalid_input"
+    assert "raw browser capture artifacts" in detail["error_message"]
+    assert "$.raw_html" in detail["error_message"]
+    assert "$.metadata.selector_evidence" in detail["error_message"]
 
 
 def test_browser_extension_repeated_capture_appends_by_source_and_upstream_thread(
@@ -185,10 +187,10 @@ def test_browser_extension_repeated_capture_appends_by_source_and_upstream_threa
     )
     second.pop("id")
 
-    first_response = client.post("/memory/insert", json=first, headers=_headers())
-    second_response = client.post("/memory/insert", json=second, headers=_headers())
+    first_response = client.post("/memory/save", json=first, headers=_headers())
+    second_response = client.post("/memory/save", json=second, headers=_headers())
     retrieved = client.post(
-        "/memory/retrieve",
+        "/operator/memory/retrieve",
         json={"id": first_response.json()["id"]},
         headers=_headers("token-full"),
     )

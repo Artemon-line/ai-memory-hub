@@ -8,7 +8,6 @@ import pytest
 import memory.config as config_module
 from memory.config import (
     HubConfig,
-    MCPToolProfile,
     ensure_token_hash_secret,
     load_config,
     parse_config,
@@ -101,15 +100,9 @@ def test_embedding_endpoint_batch_limits_are_bounded_and_configurable() -> None:
         parse_config({"embedding_endpoint": {"max_batch_input_bytes": 0}})
 
 
-def test_mcp_tool_profile_defaults_to_advanced_and_accepts_simple() -> None:
-    assert parse_config({}).mcp.tool_profile == MCPToolProfile.ADVANCED
-    assert (
-        parse_config({"mcp": {"tool_profile": "simple"}}).mcp.tool_profile
-        == MCPToolProfile.SIMPLE
-    )
-
+def test_mcp_tool_profile_compatibility_switch_is_rejected() -> None:
     with pytest.raises(ValueError, match="tool_profile"):
-        parse_config({"mcp": {"tool_profile": "unknown"}})
+        parse_config({"mcp": {"tool_profile": "simple"}})
 
 
 def test_oauth_refresh_and_client_registration_ttl_config() -> None:

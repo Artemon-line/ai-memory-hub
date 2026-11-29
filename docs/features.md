@@ -67,18 +67,8 @@ distance modes, fallback behavior, health state, and secret redaction.
 
 ## Shipped HTTP Surface
 
-- `POST /memory/insert`
-- `POST /memory/search`
-- `POST /memory/retrieve`
+- `POST /memory/save`
 - `POST /memory/ask`
-- `POST /memory/facts/search`
-- `POST /memory/profile/get`
-- `POST /memory/facts/supersede`
-- `POST /memory/pending/approve`
-- `POST /memory/pending/reject`
-- `GET /memory/projects`
-- `GET /memory/projects/default`
-- `GET /memory/projects/{project_id}`
 - `GET /health`
 - `GET /ready`
 - `GET /observability`
@@ -89,19 +79,8 @@ distance modes, fallback behavior, health state, and secret redaction.
 
 ## Shipped MCP Tool Surface
 
-- `memory_validate`
-- `memory_insert`
-- `memory_search`
-- `memory_retrieve`
+- `memory_save`
 - `memory_ask`
-- `memory_fact_search`
-- `memory_profile_get`
-- `memory_fact_supersede`
-- `memory_pending_approve`
-- `memory_pending_reject`
-- `memory_project_list`
-- `memory_project_default_get`
-- `memory_project_get`
 
 ## Observability
 

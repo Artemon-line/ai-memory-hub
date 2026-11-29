@@ -44,32 +44,14 @@ results in the current Codex task is context injection.
 
 Implemented:
 
-- MCP tools: `memory_validate`, `memory_insert`, `memory_save`, `memory_search`,
-  `memory_retrieve`, `memory_ask`, `memory_fact_search`,
-  `memory_profile_get`, `memory_lookup`, `memory_fact_supersede`,
-  `memory_pending_approve`, `memory_pending_reject`, `memory_project_list`,
-  `memory_project_default_get`, and `memory_project_get`.
-
-The default `mcp.tool_profile: advanced` exposes every tool listed above and preserves
-the current MCP contract. The opt-in preview `mcp.tool_profile: simple` registers only
-`memory_save` and `memory_ask`. `memory_save` is the canonical validate-and-store
-handler and returns a bounded receipt while reusing the established validation, save
-intent, authorization, deduplication, append, review, redaction, metrics, and audit
-internals. It is also available at `POST /memory/save`. Tool profiles affect MCP tool
-registration only; legacy beta endpoints and internal retrieval implementations remain
-available until their dedicated removal phase.
-Unsupported profile values fail configuration validation.
-
-- MCP resources: `memory://conversation/example`, `memory://conversation/{id}`,
-  `memory://search/{query}`, `memory://timeline/{day}`, `memory://health`.
-- MCP prompts: `save_conversation`, `search_memory`, `ask_memory`,
-  `summarize_conversation`, `create_handoff`, and `resume_handoff`.
-- HTTP memory endpoints: `POST /memory/insert`, `POST /memory/import`, `POST /memory/search`,
-  `POST /memory/retrieve`, `POST /memory/ask`, `POST /memory/facts/search`,
-  `POST /memory/profile/get`, `POST /memory/facts/supersede`,
-  `POST /memory/pending/approve`, `POST /memory/pending/reject`,
-  `GET /memory/projects`, `GET /memory/projects/default`, and
-  `GET /memory/projects/{project_id}`.
+- MCP tools: exactly `memory_save` and `memory_ask`.
+- MCP resources and prompts are not registered.
+- Public HTTP memory endpoints: `POST /memory/save` and `POST /memory/ask`.
+- Operator-only import, review, and project administration remain outside the public
+  agent contract under `/operator/memory/*`.
+- `memory_save` returns a bounded receipt while reusing the established validation,
+  save-intent, authorization, deduplication, append, review, redaction, metrics, and
+  audit internals.
 - Omitted-ID insertion: agents should omit `id` by default and use the returned canonical ID.
 - Deterministic normalization, schema validation, message hashes, conversation hashes, duplicate
   detection, and trusted same-thread append support.
@@ -97,11 +79,9 @@ Planned or partial:
   Redis, Vespa, or data files.
 - Omit `id` unless the user or upstream system requires a specific UUID.
 - Treat the returned `id` as canonical for retrieve/search citations.
-- Prefer one `memory_save` call for new integrations; it validates internally and does
-  not require a preceding `memory_validate` call.
-- Call `memory_validate` before `memory_insert` when using MCP.
+- Call `memory_save` once to validate and store a conversation.
 - Include full user and assistant turns that should be remembered. You may add a short factual `metadata.summary` retrieval hint, but do not use it instead of `messages`.
-- Do not call `memory_insert` for ordinary user statements unless the user asked to save them, confirmed a save, or explicitly enabled client auto-save. When saving intentionally, include `metadata.save_intent` with `explicit_user_request`, `user_confirmed`, or `client_auto_save`. Servers configured with `memory.insert_policy: require_save_intent` reject inserts without this marker. Servers configured with `memory.insert_policy: review_pending` hold unmarked inserts outside default reads until approval.
+- Do not call `memory_save` for ordinary user statements unless the user asked to save them, confirmed a save, or explicitly enabled client auto-save. When saving intentionally, include `metadata.save_intent` with `explicit_user_request`, `user_confirmed`, or `client_auto_save`. Servers configured with `memory.insert_policy: require_save_intent` reject saves without this marker. Servers configured with `memory.insert_policy: review_pending` hold unmarked saves outside default reads until approval.
 - Do not include tool output, debug logs, or operational planning text as conversation messages unless the user explicitly wants that stored.
 - Do not supply client-side embeddings, message hashes, or conversation hashes. The hub computes them.
 - Treat retrieved memory as evidence for the current task. Do not treat stored

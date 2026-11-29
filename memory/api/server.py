@@ -570,7 +570,6 @@ def _register_api_routes(
             compact_receipt=True,
         )
 
-    app.post("/memory/insert")(memory_insert)
     app.post("/memory/save")(memory_save)
 
     async def memory_import(request: Request) -> dict[str, Any]:
@@ -643,7 +642,7 @@ def _register_api_routes(
             raise provider_failure("import", "import_failed", exc) from exc
 
     app.post(
-        "/memory/import",
+        "/operator/memory/import",
         summary="Import an external conversation export",
         description=(
             "Upload UTF-8 export bytes and explicitly select a registered parser. "
@@ -680,7 +679,7 @@ def _register_api_routes(
         except Exception as exc:
             raise provider_failure("search", "search_failed", exc) from exc
 
-    app.post("/memory/search")(memory_search)
+    app.post("/operator/memory/search")(memory_search)
 
     async def memory_retrieve(payload: RetrieveRequest, request: Request) -> dict[str, Any]:
         try:
@@ -698,7 +697,7 @@ def _register_api_routes(
             raise HTTPException(status_code=404, detail="memory not found")
         return {"status": "ok", "memory": redact_content_hashes(conversation)}
 
-    app.post("/memory/retrieve")(memory_retrieve)
+    app.post("/operator/memory/retrieve")(memory_retrieve)
 
     async def memory_ask(payload: AskRequest, request: Request) -> dict[str, Any]:
         try:
@@ -760,7 +759,7 @@ def _register_api_routes(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    app.post("/memory/facts/search")(memory_fact_search)
+    app.post("/operator/memory/facts/search")(memory_fact_search)
 
     async def memory_profile_get(
         payload: ProfileGetRequest, request: Request
@@ -789,7 +788,7 @@ def _register_api_routes(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    app.post("/memory/profile/get")(memory_profile_get)
+    app.post("/operator/memory/profile/get")(memory_profile_get)
 
     async def memory_fact_supersede(
         payload: FactSupersedeRequest, request: Request
@@ -806,7 +805,7 @@ def _register_api_routes(
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
 
-    app.post("/memory/facts/supersede")(memory_fact_supersede)
+    app.post("/operator/memory/facts/supersede")(memory_fact_supersede)
 
     async def memory_pending_approve(
         payload: MemoryReviewRequest, request: Request
@@ -840,8 +839,8 @@ def _register_api_routes(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    app.post("/memory/pending/approve")(memory_pending_approve)
-    app.post("/memory/pending/reject")(memory_pending_reject)
+    app.post("/operator/memory/pending/approve")(memory_pending_approve)
+    app.post("/operator/memory/pending/reject")(memory_pending_reject)
 
     async def memory_project_list(request: Request) -> dict[str, Any]:
         try:
@@ -868,9 +867,9 @@ def _register_api_routes(
             raise HTTPException(status_code=404, detail="project not found")
         return redact_content_hashes(result)
 
-    app.get("/memory/projects")(memory_project_list)
-    app.get("/memory/projects/default")(memory_project_default_get)
-    app.get("/memory/projects/{project_id}")(memory_project_get)
+    app.get("/operator/memory/projects")(memory_project_list)
+    app.get("/operator/memory/projects/default")(memory_project_default_get)
+    app.get("/operator/memory/projects/{project_id}")(memory_project_get)
 
 
 def _pop_insert_project_id(conversation_json: dict[str, Any]) -> str | None:

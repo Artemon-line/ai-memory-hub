@@ -8,37 +8,13 @@ from memory.ingestion.mvp_ingestion_agent import MVPIngestionAgent
 from memory.interfaces.mcp_server import build_tool_handlers
 
 EXPECTED_MEMORY_ROUTES = {
-    ("POST", "/memory/insert"),
     ("POST", "/memory/save"),
-    ("POST", "/memory/search"),
-    ("POST", "/memory/retrieve"),
     ("POST", "/memory/ask"),
-    ("POST", "/memory/facts/search"),
-    ("POST", "/memory/profile/get"),
-    ("POST", "/memory/facts/supersede"),
-    ("POST", "/memory/pending/approve"),
-    ("POST", "/memory/pending/reject"),
-    ("GET", "/memory/projects"),
-    ("GET", "/memory/projects/default"),
-    ("GET", "/memory/projects/{project_id}"),
 }
 
 EXPECTED_MCP_TOOLS = {
-    "memory_validate",
-    "memory_insert",
     "memory_save",
-    "memory_search",
-    "memory_retrieve",
     "memory_ask",
-    "memory_fact_search",
-    "memory_profile_get",
-    "memory_lookup",
-    "memory_fact_supersede",
-    "memory_pending_approve",
-    "memory_pending_reject",
-    "memory_project_list",
-    "memory_project_default_get",
-    "memory_project_get",
 }
 
 FORBIDDEN_DESTRUCTIVE_TERMS = ("delete", "update", "archive", "restore")
@@ -106,7 +82,15 @@ def test_beta_http_memory_surface_has_no_destructive_history_routes() -> None:
         for method in getattr(route, "methods", set())
     }
 
-    assert EXPECTED_MEMORY_ROUTES <= routes
+    assert {
+        (method, path)
+        for method, path in routes
+        if path.startswith("/memory/")
+    } == EXPECTED_MEMORY_ROUTES
+    openapi_memory_paths = {
+        path for path in app.openapi()["paths"] if path.startswith("/memory/")
+    }
+    assert openapi_memory_paths == {"/memory/save", "/memory/ask"}
     assert not {
         (method, path)
         for method, path in routes
@@ -119,6 +103,23 @@ def test_beta_http_memory_surface_has_no_destructive_history_routes() -> None:
         for term in FORBIDDEN_DESTRUCTIVE_TERMS
         if term in path
     }
+
+
+def test_operator_workflows_remain_outside_the_agent_contract() -> None:
+    app = create_app(
+        config={"providers": {"embeddings": "local", "vector_db": "memory"}},
+        ingestion_agent=_agent(),
+    )
+    paths = set(app.openapi()["paths"])
+
+    assert {
+        "/operator/memory/import",
+        "/operator/memory/pending/approve",
+        "/operator/memory/pending/reject",
+        "/operator/memory/projects",
+        "/operator/memory/projects/default",
+        "/operator/memory/projects/{project_id}",
+    }.issubset(paths)
 
 
 def test_beta_mcp_tool_surface_has_no_destructive_history_tools() -> None:

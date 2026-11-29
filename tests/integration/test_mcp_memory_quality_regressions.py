@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from memory.api.server import create_app
 from memory.backend.metadata_store import PROJECT_ROLE_WRITER, SQLiteMetadataStore
 from memory.config import ensure_token_hash_secret, parse_config
+from tests.integration.operator_adapter import call_operator_adapter
 
 CODEX_PROJECT_ID = "codex-cli-findings"
 OTHER_PROJECT_ID = "codex-cli-findings-other"
@@ -154,6 +155,11 @@ def _call_tool(
     name: str,
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
+    operator_result = call_operator_adapter(
+        client, headers, name=name, arguments=arguments
+    )
+    if operator_result is not None:
+        return operator_result
     return _tool_payload(
         client.post(
             "/mcp/",
@@ -205,7 +211,7 @@ def test_mcp_concise_ask_uses_latest_temporal_fact_for_generic_attribute(
                 client,
                 headers,
                 request_id=request_id,
-                name="memory_insert",
+                name="memory_save",
                 arguments={"conversation_json": payload},
             )
             assert insert["status"] == "ok"
@@ -306,7 +312,7 @@ def test_mcp_ask_routes_unclassified_questions_to_fact_layer(
                 client,
                 headers,
                 request_id=request_id,
-                name="memory_insert",
+                name="memory_save",
                 arguments={"conversation_json": payload},
             )
             assert insert["status"] == "ok"
@@ -378,7 +384,7 @@ def test_mcp_concise_ask_keeps_direct_memory_fallback_compact(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
         concise = _call_tool(
@@ -438,7 +444,7 @@ def test_preference_question_uses_fact_backed_concise_answer(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
         facts = _call_tool(
@@ -520,14 +526,14 @@ def test_mcp_insert_deduplicates_exact_reinsert(tmp_path: Path) -> None:
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
         second_insert = _call_tool(
             client,
             headers,
             request_id=3,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
         search = _call_tool(
@@ -569,7 +575,7 @@ def test_mcp_insert_handles_repeated_fresh_memories_stably(tmp_path: Path) -> No
                 client,
                 headers,
                 request_id=request_id,
-                name="memory_insert",
+                name="memory_save",
                 arguments={"conversation_json": payload},
             )
             for request_id, payload in enumerate(payloads, start=2)
@@ -589,7 +595,7 @@ def test_mcp_insert_handles_repeated_fresh_memories_stably(tmp_path: Path) -> No
 
     assert [insert["status"] for insert in inserts] == ["ok"] * len(payloads)
     assert [insert["deduplicated"] for insert in inserts] == [False] * len(payloads)
-    assert all(insert["embedded_chunks"] >= 1 for insert in inserts)
+    assert all(insert["outcome"] == "created" for insert in inserts)
     assert {insert["id"] for insert in inserts} == {payload["id"] for payload in payloads}
     assert {payload["id"] for payload in payloads}.issubset(
         {row["id"] for row in search["results"]}
@@ -624,7 +630,7 @@ def test_mcp_large_payload_and_burst_keep_exact_marker_relevant(tmp_path: Path) 
                 client,
                 headers,
                 request_id=request_id,
-                name="memory_insert",
+                name="memory_save",
                 arguments={"conversation_json": payload},
             )
             for request_id, payload in enumerate((target, *noise), start=2)
@@ -649,7 +655,7 @@ def test_mcp_large_payload_and_burst_keep_exact_marker_relevant(tmp_path: Path) 
         )
 
     assert all(insert["status"] == "ok" for insert in inserts)
-    assert all(insert["embedded_chunks"] >= 1 for insert in inserts)
+    assert all(insert["outcome"] == "created" for insert in inserts)
     assert search["results"][0]["id"] == target["id"]
     assert len(search["results"]) <= 3
     assert marker in ask["answer"]
@@ -706,7 +712,7 @@ def test_clear_correction_supersedes_prior_favorite_food(
                 client,
                 headers,
                 request_id=request_id,
-                name="memory_insert",
+                name="memory_save",
                 arguments={"conversation_json": payload},
             )
             assert insert["status"] == "ok"
@@ -794,7 +800,7 @@ def test_ambiguous_favorite_update_remains_active_conflict(
                 client,
                 headers,
                 request_id=request_id,
-                name="memory_insert",
+                name="memory_save",
                 arguments={"conversation_json": payload},
             )
             assert insert["status"] == "ok"
@@ -887,7 +893,7 @@ def test_search_filters_pagination_threads_and_explicit_tags(
                 client,
                 headers,
                 request_id=request_id,
-                name="memory_insert",
+                name="memory_save",
                 arguments={
                     "conversation_json": payload,
                     "project_id": project_id,
@@ -986,7 +992,7 @@ def test_review_state_reads_are_explicit_and_secret_safe(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={
                 "conversation_json": _conversation(
                     text=f"I own a {pending_phrase}.",
@@ -998,7 +1004,7 @@ def test_review_state_reads_are_explicit_and_secret_safe(
             client,
             headers,
             request_id=3,
-            name="memory_insert",
+            name="memory_save",
             arguments={
                 "conversation_json": _conversation(
                     text=f"I own a {rejected_phrase}.",
@@ -1010,7 +1016,7 @@ def test_review_state_reads_are_explicit_and_secret_safe(
             client,
             headers,
             request_id=4,
-            name="memory_insert",
+            name="memory_save",
             arguments={
                 "conversation_json": _conversation(
                     text=f"I own a {quarantined_phrase}. API_KEY={secret}",
@@ -1104,7 +1110,7 @@ def test_tight_context_budget_reports_truncated_evidence(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
         ask = _call_tool(
@@ -1127,7 +1133,7 @@ def test_tight_context_budget_reports_truncated_evidence(
     assert "lapis compass" not in ask["answer"]
 
 
-def test_mcp_memory_lookup_returns_compact_grounded_context(tmp_path: Path) -> None:
+def test_mcp_memory_ask_returns_compact_grounded_context(tmp_path: Path) -> None:
     payload = _conversation(
         memory_id="d5858840-3de5-4194-bf37-16f57dd3a350",
         text="The AMH lookup verification answer is cobalt lantern.",
@@ -1141,21 +1147,25 @@ def test_mcp_memory_lookup_returns_compact_grounded_context(tmp_path: Path) -> N
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
-        lookup = _call_tool(
+        answer = _call_tool(
             client,
             headers,
             request_id=3,
-            name="memory_lookup",
-            arguments={"query": "What is the AMH lookup verification answer?", "top_k": 3},
+            name="memory_ask",
+            arguments={
+                "question": "What is the AMH lookup verification answer?",
+                "top_k": 3,
+                "response_format": "detailed",
+            },
         )
 
     assert insert["status"] == "ok"
-    assert lookup["status"] == "ok"
-    assert lookup["answer"]["status"] == "ok"
-    assert "cobalt lantern" in lookup["answer"]["answer"]
-    assert lookup["memories"]["results"][0]["id"] == payload["id"]
-    assert lookup["facts"]["status"] == "ok"
-    assert lookup["profile"]["status"] == "ok"
+    assert answer["status"] == "ok"
+    assert "cobalt lantern" in answer["answer"]
+    assert payload["id"] in {
+        citation.get("id") or citation.get("conversation_id")
+        for citation in answer["citations"]
+    }

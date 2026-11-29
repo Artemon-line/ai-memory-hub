@@ -127,7 +127,7 @@ def test_request_failure_logs_are_structured_and_do_not_include_payload_or_query
     with _client(tmp_path, auth="bearer_token", monkeypatch=monkeypatch) as client:
         with caplog.at_level(logging.INFO, logger="memory.api.server"):
             response = client.post(
-                f"/memory/search?access_token={secret_query}",
+                f"/operator/memory/search?access_token={secret_query}",
                 json={"query": secret_payload},
             )
 
@@ -139,7 +139,7 @@ def test_request_failure_logs_are_structured_and_do_not_include_payload_or_query
         record for record in caplog.records if getattr(record, "event", "") == "http_request_error"
     )
     assert record.method == "POST"
-    assert record.path == "/memory/search"
+    assert record.path == "/operator/memory/search"
     assert record.status_code == 401
     assert record.auth_mode == "bearer_token"
     assert UUID(record.request_id)
@@ -154,7 +154,7 @@ def test_http_request_id_is_propagated_to_response_and_error_logs(
     with _client(tmp_path, auth="bearer_token", monkeypatch=monkeypatch) as client:
         with caplog.at_level(logging.INFO, logger="memory.api.server"):
             response = client.post(
-                "/memory/search",
+                "/operator/memory/search",
                 json={"query": "request id propagation"},
                 headers={"x-request-id": request_id},
             )

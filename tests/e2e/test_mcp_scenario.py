@@ -70,7 +70,7 @@ async def _run_memory_scenario(session: ClientSession) -> None:
                 "messages": [{"role": "user", "content": text}]
             }
         }
-        result = await session.call_tool("memory_insert", payload)
+        result = await session.call_tool("memory_save", payload)
 
         # Verify tool execution succeeded
         assert not _tool_result_is_error(result), f"Tool call failed for '{text}': {result}"

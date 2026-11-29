@@ -78,67 +78,12 @@ def _conversation(text: str) -> dict[str, Any]:
     }
 
 
-def _initialize_mcp(client: TestClient) -> dict[str, str]:
-    headers = {"Accept": "application/json, text/event-stream"}
-    response = client.post(
-        "/mcp/",
-        json={
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "initialize",
-            "params": {
-                "protocolVersion": "2025-06-18",
-                "capabilities": {},
-                "clientInfo": {"name": "pytest", "version": "1.0"},
-            },
-        },
-        headers=headers,
-    )
-    assert response.status_code == 200, response.text
-    session_id = response.headers.get("mcp-session-id")
-    assert session_id
-    return {**headers, "mcp-session-id": session_id}
-
-
-def _event_result_json(response_text: str) -> dict[str, Any]:
-    for line in response_text.splitlines():
-        if not line.startswith("data: "):
-            continue
-        payload = json.loads(line.removeprefix("data: "))
-        if "result" in payload:
-            return payload
-    raise AssertionError(f"No SSE result found in response: {response_text}")
-
-
-def _read_resource(
-    client: TestClient,
-    headers: dict[str, str],
-    *,
-    request_id: int,
-    uri: str,
-) -> dict[str, Any]:
-    response = client.post(
-        "/mcp/",
-        json={
-            "jsonrpc": "2.0",
-            "id": request_id,
-            "method": "resources/read",
-            "params": {"uri": uri},
-        },
-        headers=headers,
-    )
-    assert response.status_code == 200, response.text
-    payload = _event_result_json(response.text)
-    text = payload["result"]["contents"][0]["text"]
-    return json.loads(text)
-
-
 def test_english_insert_and_query_use_configured_embedding_space(tmp_path: Path) -> None:
     payload = _conversation("The memory recall phrase is amber bridge.")
 
     with _client(tmp_path) as client:
-        insert = client.post("/memory/insert", json=payload)
-        search = client.post("/memory/search", json={"query": "memory recall", "top_k": 3})
+        insert = client.post("/memory/save", json=payload)
+        search = client.post("/operator/memory/search", json={"query": "memory recall", "top_k": 3})
 
     assert insert.status_code == 200, insert.text
     assert search.status_code == 200, search.text
@@ -151,8 +96,8 @@ def test_non_english_same_language_query_works_with_multilingual_embedder(
     payload = _conversation("Mi cámara favorita es una Fender roja.")
 
     with _client(tmp_path) as client:
-        insert = client.post("/memory/insert", json=payload)
-        search = client.post("/memory/search", json={"query": "cámara roja", "top_k": 3})
+        insert = client.post("/memory/save", json=payload)
+        search = client.post("/operator/memory/search", json={"query": "cámara roja", "top_k": 3})
 
     assert insert.status_code == 200, insert.text
     assert search.status_code == 200, search.text
@@ -163,8 +108,8 @@ def test_non_english_insert_english_query_is_model_quality_smoke(tmp_path: Path)
     payload = _conversation("La cámara importante es azul.")
 
     with _client(tmp_path) as client:
-        insert = client.post("/memory/insert", json=payload)
-        search = client.post("/memory/search", json={"query": "blue camera", "top_k": 3})
+        insert = client.post("/memory/save", json=payload)
+        search = client.post("/operator/memory/search", json={"query": "blue camera", "top_k": 3})
 
     assert insert.status_code == 200, insert.text
     assert search.status_code == 200, search.text
@@ -181,14 +126,14 @@ def test_unicode_normalization_edges_do_not_crash_memory_or_fact_paths(
     )
 
     with _client(tmp_path) as client:
-        insert = client.post("/memory/insert", json=payload)
-        search = client.post("/memory/search", json={"query": "café カメラ", "top_k": 3})
+        insert = client.post("/memory/save", json=payload)
+        search = client.post("/operator/memory/search", json={"query": "café カメラ", "top_k": 3})
         ask = client.post("/memory/ask", json={"question": "What camera do I own?"})
         facts = client.post(
-            "/memory/facts/search",
+            "/operator/memory/facts/search",
             json={"subject": "user", "predicate": "owns_item"},
         )
-        profile = client.post("/memory/profile/get", json={"subject": "user"})
+        profile = client.post("/operator/memory/profile/get", json={"subject": "user"})
 
     assert insert.status_code == 200, insert.text
     assert search.status_code == 200, search.text
@@ -200,13 +145,11 @@ def test_unicode_normalization_edges_do_not_crash_memory_or_fact_paths(
     assert profile.json()["facts"]
 
 
-def test_api_and_mcp_health_expose_embedding_index_metadata_without_secrets(
+def test_ready_health_exposes_embedding_index_metadata_without_secrets(
     tmp_path: Path,
 ) -> None:
     with _client(tmp_path) as client:
         ready = client.get("/ready")
-        headers = _initialize_mcp(client)
-        mcp_health = _read_resource(client, headers, request_id=2, uri="memory://health")
 
     assert ready.status_code == 200, ready.text
     ready_payload = ready.json()
@@ -217,6 +160,4 @@ def test_api_and_mcp_health_expose_embedding_index_metadata_without_secrets(
         "options": {},
     }
     assert ready_payload["health"]["embedding_index_mismatch"] is False
-    assert mcp_health["health"]["embedding"] == ready_payload["health"]["embedding"]
     assert "api_key" not in json.dumps(ready_payload).lower()
-    assert "api_key" not in json.dumps(mcp_health).lower()

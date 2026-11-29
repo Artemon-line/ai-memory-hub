@@ -17,6 +17,7 @@ from memory.backend.metadata_store import (
 from memory.backend.vector_store import InMemoryVectorStore
 from memory.ingestion import mvp_ingestion
 from memory.ingestion.mvp_ingestion_agent import MVPIngestionAgent
+from tests.integration.operator_adapter import call_operator_adapter
 
 
 def _event_result_json(event_stream_body: str) -> dict[str, Any]:
@@ -76,6 +77,11 @@ def _call_tool(
     name: str,
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
+    operator_result = call_operator_adapter(
+        client, headers, name=name, arguments=arguments
+    )
+    if operator_result is not None:
+        return operator_result
     response = client.post(
         "/mcp/",
         json={
@@ -87,32 +93,6 @@ def _call_tool(
         headers=headers,
     )
     return _tool_payload(response)
-
-
-def _read_resource(
-    client: TestClient,
-    headers: dict[str, str],
-    *,
-    request_id: int,
-    uri: str,
-) -> dict[str, Any]:
-    response = client.post(
-        "/mcp/",
-        json={
-            "jsonrpc": "2.0",
-            "id": request_id,
-            "method": "resources/read",
-            "params": {"uri": uri},
-        },
-        headers=headers,
-    )
-    assert response.status_code == 200, response.text
-    result = _event_result_json(response.text)["result"]
-    contents = result["contents"]
-    assert isinstance(contents, list) and contents
-    text = contents[0]["text"]
-    assert isinstance(text, str)
-    return json.loads(text)
 
 
 def _conversation(*, memory_id: str | None = None, text: str, source: str = "pytest") -> dict[str, Any]:
@@ -250,7 +230,7 @@ def _assert_mcp_concise_ask_shape(result: dict[str, Any]) -> None:
         assert verbose_key not in result
 
 
-def test_degraded_vector_health_is_consistent_across_api_and_mcp(
+def test_degraded_vector_health_is_exposed_by_ready_endpoint(
     tmp_path: Path,
 ) -> None:
     runtime = _runtime(
@@ -267,13 +247,6 @@ def test_degraded_vector_health_is_consistent_across_api_and_mcp(
 
     with _client(runtime=runtime) as client:
         ready = client.get("/ready")
-        headers = _initialize_mcp(client)
-        mcp_health = _read_resource(
-            client,
-            headers,
-            request_id=2,
-            uri="memory://health",
-        )
 
     assert ready.status_code == 200
     assert "redis-secret" not in ready.text
@@ -284,19 +257,11 @@ def test_degraded_vector_health_is_consistent_across_api_and_mcp(
     assert ready_payload["health"]["vector_provider"] == "memory"
     assert ready_payload["health"]["vector_fallback_active"] is True
 
-    assert "redis-secret" not in json.dumps(mcp_health)
-    assert mcp_health["status"] == "ok"
-    assert mcp_health["mode"] == "degraded"
-    assert mcp_health["health"]["requested_vector_provider"] == "redis"
-    assert mcp_health["health"]["vector_provider"] == "memory"
-    assert mcp_health["health"]["vector_fallback_active"] is True
-
-
 def test_api_insert_can_be_read_through_mcp(tmp_path: Path) -> None:
     payload = _conversation(text="The API to MCP interop phrase is amber bridge.")
 
     with _client(tmp_path=tmp_path) as client:
-        insert = client.post("/memory/insert", json=payload)
+        insert = client.post("/memory/save", json=payload)
         headers = _initialize_mcp(client)
         search = _call_tool(
             client,
@@ -337,11 +302,11 @@ def test_mcp_insert_can_be_read_through_api(tmp_path: Path) -> None:
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
-        search = client.post("/memory/search", json={"query": "blue harbor", "top_k": 5})
-        retrieve = client.post("/memory/retrieve", json={"id": payload["id"]})
+        search = client.post("/operator/memory/search", json={"query": "blue harbor", "top_k": 5})
+        retrieve = client.post("/operator/memory/retrieve", json={"id": payload["id"]})
         ask = client.post(
             "/memory/ask",
             json={"question": "What is the MCP to API interop phrase?", "top_k": 5},
@@ -365,7 +330,7 @@ def test_api_project_insert_can_be_read_through_mcp_with_same_project(
     with _auth_client(tmp_path, monkeypatch) as client:
         owner_headers = {"Authorization": "Bearer token-a"}
         insert = client.post(
-            "/memory/insert",
+            "/memory/save",
             json={**payload, "project_id": "shared-interop"},
             headers=owner_headers,
         )
@@ -422,17 +387,17 @@ def test_mcp_project_insert_can_be_read_through_api_with_same_project(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload, "project_id": "shared-interop"},
         )
         owner_headers = {"Authorization": "Bearer token-a"}
         search = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": "silver quay", "top_k": 5, "project_id": "shared-interop"},
             headers=owner_headers,
         )
         retrieve = client.post(
-            "/memory/retrieve",
+            "/operator/memory/retrieve",
             json={"id": payload["id"], "project_id": "shared-interop"},
             headers=owner_headers,
         )
@@ -461,7 +426,7 @@ def test_api_bearer_insert_is_readable_by_mcp_same_owner_and_hidden_from_other_o
 
     with _auth_client(tmp_path, monkeypatch) as client:
         owner_a = {"Authorization": "Bearer token-a"}
-        insert = client.post("/memory/insert", json=payload, headers=owner_a)
+        insert = client.post("/memory/save", json=payload, headers=owner_a)
         headers_a = _initialize_mcp(client, token="token-a")
         headers_b = _initialize_mcp(client, token="token-b")
         search_a = _call_tool(
@@ -520,18 +485,18 @@ def test_mcp_bearer_insert_is_readable_by_api_same_owner_and_hidden_from_other_o
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
         owner_a = {"Authorization": "Bearer token-a"}
         owner_b = {"Authorization": "Bearer token-b"}
         search_a = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": "violet engine", "top_k": 5},
             headers=owner_a,
         )
         retrieve_a = client.post(
-            "/memory/retrieve", json={"id": payload["id"]}, headers=owner_a
+            "/operator/memory/retrieve", json={"id": payload["id"]}, headers=owner_a
         )
         ask_a = client.post(
             "/memory/ask",
@@ -539,12 +504,12 @@ def test_mcp_bearer_insert_is_readable_by_api_same_owner_and_hidden_from_other_o
             headers=owner_a,
         )
         search_b = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": "violet engine", "top_k": 5},
             headers=owner_b,
         )
         retrieve_b = client.post(
-            "/memory/retrieve", json={"id": payload["id"]}, headers=owner_b
+            "/operator/memory/retrieve", json={"id": payload["id"]}, headers=owner_b
         )
 
     assert insert["status"] == "ok"
@@ -579,14 +544,14 @@ def test_mcp_codex_and_opencode_sessions_share_same_bearer_token(
             client,
             codex_headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": codex_payload},
         )
         opencode_insert = _call_tool(
             client,
             opencode_headers,
             request_id=3,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": opencode_payload},
         )
         opencode_reads_codex = _call_tool(
@@ -667,14 +632,14 @@ def test_mcp_agent_a_creates_handoff_and_agent_b_resumes_only_when_authorized(
             client,
             agent_a,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": shared, "project_id": "shared-interop"},
         )
         private_insert = _call_tool(
             client,
             agent_a,
             request_id=3,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": private},
         )
         resumed = _call_tool(
@@ -771,14 +736,14 @@ def test_mcp_codex_and_opencode_sessions_isolate_different_bearer_tokens(
             client,
             codex_headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": codex_payload},
         )
         opencode_insert = _call_tool(
             client,
             opencode_headers,
             request_id=3,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": opencode_payload},
         )
         codex_reads_own = _call_tool(
@@ -846,10 +811,10 @@ def test_api_and_mcp_response_shapes_share_public_fields(tmp_path: Path) -> None
     payload = _conversation(text="The shared response shape phrase is golden compass.")
 
     with _client(tmp_path=tmp_path) as client:
-        client.post("/memory/insert", json=payload)
+        client.post("/memory/save", json=payload)
         headers = _initialize_mcp(client)
         api_search = client.post(
-            "/memory/search", json={"query": "golden compass", "top_k": 5}
+            "/operator/memory/search", json={"query": "golden compass", "top_k": 5}
         ).json()
         mcp_search = _call_tool(
             client,
@@ -858,7 +823,7 @@ def test_api_and_mcp_response_shapes_share_public_fields(tmp_path: Path) -> None
             name="memory_search",
             arguments={"query": "golden compass", "top_k": 5},
         )
-        api_retrieve = client.post("/memory/retrieve", json={"id": payload["id"]}).json()
+        api_retrieve = client.post("/operator/memory/retrieve", json={"id": payload["id"]}).json()
         mcp_retrieve = _call_tool(
             client,
             headers,
@@ -904,7 +869,7 @@ def test_mcp_concise_response_format_strips_heavy_search_and_ask_payloads(
     payload["metadata"]["thread_id"] = "thread-concise-response"
 
     with _client(tmp_path=tmp_path) as client:
-        insert = client.post("/memory/insert", json=payload)
+        insert = client.post("/memory/save", json=payload)
         headers = _initialize_mcp(client)
         concise_search = _call_tool(
             client,
