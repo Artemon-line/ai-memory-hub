@@ -3414,8 +3414,9 @@ available in <code>example.config.yaml</code>.</p>
 </code></pre></div>
 <p><code>mcp.tool_profile</code> defaults to <code>advanced</code>, which exposes every current MCP tool. Set it
 to <code>simple</code> to preview a two-tool surface containing only <code>memory_save</code> and
-<code>memory_ask</code>. The save name aliases the existing <code>memory_insert</code> handler rather than
-creating another ingestion path. This setting filters MCP tool registration only; it
+<code>memory_ask</code>. The save operation is a first-class adapter over the existing ingestion
+internals and returns a bounded canonical receipt rather than creating another storage
+path. This setting filters MCP tool registration only; it
 does not disable HTTP endpoints or remove the specialized internal implementations
 used by ask. Invalid profile names fail configuration validation.</p>
 <p><code>max_batch_size</code> and <code>max_batch_input_bytes</code> bound each HTTP embedding request

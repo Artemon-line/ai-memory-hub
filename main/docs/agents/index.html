@@ -1828,7 +1828,7 @@ results in the current Codex task is context injection.</p>
 <h2 id="current-status">Current Status</h2>
 <p>Implemented:</p>
 <ul>
-<li>MCP tools: <code>memory_validate</code>, <code>memory_insert</code>, <code>memory_search</code>,
+<li>MCP tools: <code>memory_validate</code>, <code>memory_insert</code>, <code>memory_save</code>, <code>memory_search</code>,
   <code>memory_retrieve</code>, <code>memory_ask</code>, <code>memory_fact_search</code>,
   <code>memory_profile_get</code>, <code>memory_lookup</code>, <code>memory_fact_supersede</code>,
   <code>memory_pending_approve</code>, <code>memory_pending_reject</code>, <code>memory_project_list</code>,
@@ -1836,10 +1836,12 @@ results in the current Codex task is context injection.</p>
 </ul>
 <p>The default <code>mcp.tool_profile: advanced</code> exposes every tool listed above and preserves
 the current MCP contract. The opt-in preview <code>mcp.tool_profile: simple</code> registers only
-<code>memory_save</code> and <code>memory_ask</code>. <code>memory_save</code> is an exposure alias for the existing
-<code>memory_insert</code> handler, so validation, save intent, deduplication, review routing, and
-storage behavior stay on the same ingestion path. Tool profiles affect MCP tool
-registration only; HTTP endpoints and internal retrieval implementations are unchanged.
+<code>memory_save</code> and <code>memory_ask</code>. <code>memory_save</code> is the canonical validate-and-store
+handler and returns a bounded receipt while reusing the established validation, save
+intent, authorization, deduplication, append, review, redaction, metrics, and audit
+internals. It is also available at <code>POST /memory/save</code>. Tool profiles affect MCP tool
+registration only; legacy beta endpoints and internal retrieval implementations remain
+available until their dedicated removal phase.
 Unsupported profile values fail configuration validation.</p>
 <ul>
 <li>MCP resources: <code>memory://conversation/example</code>, <code>memory://conversation/{id}</code>,
@@ -1879,6 +1881,8 @@ Unsupported profile values fail configuration validation.</p>
   Redis, Vespa, or data files.</li>
 <li>Omit <code>id</code> unless the user or upstream system requires a specific UUID.</li>
 <li>Treat the returned <code>id</code> as canonical for retrieve/search citations.</li>
+<li>Prefer one <code>memory_save</code> call for new integrations; it validates internally and does
+  not require a preceding <code>memory_validate</code> call.</li>
 <li>Call <code>memory_validate</code> before <code>memory_insert</code> when using MCP.</li>
 <li>Include full user and assistant turns that should be remembered. You may add a short factual <code>metadata.summary</code> retrieval hint, but do not use it instead of <code>messages</code>.</li>
 <li>Do not call <code>memory_insert</code> for ordinary user statements unless the user asked to save them, confirmed a save, or explicitly enabled client auto-save. When saving intentionally, include <code>metadata.save_intent</code> with <code>explicit_user_request</code>, <code>user_confirmed</code>, or <code>client_auto_save</code>. Servers configured with <code>memory.insert_policy: require_save_intent</code> reject inserts without this marker. Servers configured with <code>memory.insert_policy: review_pending</code> hold unmarked inserts outside default reads until approval.</li>
@@ -1889,8 +1893,9 @@ Unsupported profile values fail configuration validation.</p>
 <li>When retrieved memory is used for context injection, cite or summarize the
   relevant memory rather than silently blending it into the answer.</li>
 <li>Do not request destructive memory update/delete behavior for <code>v1.0.0-beta</code>.
-  Treat stored memories as append-only history; corrections should be new
-  memories, fact supersession, or explicit governance/review events.</li>
+  Treat stored memories as append-only history; corrections should be new memories
+  with <code>metadata.correction.corrects_memory_id</code>, fact supersession, or explicit
+  governance/review events.</li>
 <li>Do not assume memory is English-only. Multilingual retrieval is available when
   the hub's configured embedding model supports the relevant languages.</li>
 <li>Do not change the hub embedding model for an existing persistent vector index
