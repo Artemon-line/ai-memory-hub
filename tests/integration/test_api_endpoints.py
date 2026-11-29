@@ -406,12 +406,12 @@ def test_bearer_auth_enforces_stored_token_scopes(tmp_path) -> None:
     read_only_headers = {"Authorization": "Bearer token-read"}
 
     search = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers=read_only_headers,
     )
     insert = client.post(
-        "/memory/insert",
+        "/memory/save",
         json=_conversation(),
         headers=read_only_headers,
     )
@@ -431,26 +431,26 @@ def test_bearer_auth_enforces_stored_token_scopes(tmp_path) -> None:
 def test_bearer_auth_protects_memory_routes_without_credentials(tmp_path) -> None:
     client, _ = _sqlite_auth_client(tmp_path)
     requests = [
-        ("GET", "/memory/projects", None),
-        ("GET", "/memory/projects/default", None),
-        ("GET", "/memory/projects/shared-321", None),
-        ("POST", "/memory/insert", _conversation()),
+        ("GET", "/operator/memory/projects", None),
+        ("GET", "/operator/memory/projects/default", None),
+        ("GET", "/operator/memory/projects/shared-321", None),
         ("POST", "/memory/save", _conversation()),
-        ("POST", "/memory/search", {"query": "hello"}),
-        ("POST", "/memory/retrieve", {"id": "11111111-1111-4111-8111-111111111111"}),
+        ("POST", "/memory/save", _conversation()),
+        ("POST", "/operator/memory/search", {"query": "hello"}),
+        ("POST", "/operator/memory/retrieve", {"id": "11111111-1111-4111-8111-111111111111"}),
         ("POST", "/memory/ask", {"question": "hello?"}),
-        ("POST", "/memory/facts/search", {"subject": "user"}),
-        ("POST", "/memory/profile/get", {"subject": "user"}),
+        ("POST", "/operator/memory/facts/search", {"subject": "user"}),
+        ("POST", "/operator/memory/profile/get", {"subject": "user"}),
         (
             "POST",
-            "/memory/facts/supersede",
+            "/operator/memory/facts/supersede",
             {
                 "fact_id": "11111111-1111-4111-8111-111111111111",
                 "superseded_by": "22222222-2222-4222-8222-222222222222",
             },
         ),
-        ("POST", "/memory/pending/approve", {"id": "11111111-1111-4111-8111-111111111111"}),
-        ("POST", "/memory/pending/reject", {"id": "11111111-1111-4111-8111-111111111111"}),
+        ("POST", "/operator/memory/pending/approve", {"id": "11111111-1111-4111-8111-111111111111"}),
+        ("POST", "/operator/memory/pending/reject", {"id": "11111111-1111-4111-8111-111111111111"}),
     ]
 
     for method, path, body in requests:
@@ -471,7 +471,7 @@ def test_bearer_auth_rejects_expired_and_revoked_tokens(tmp_path) -> None:
 
     for token in ("token-expired", "token-revoked"):
         response = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": "hello"},
             headers={"Authorization": f"Bearer {token}"},
         )
@@ -483,7 +483,7 @@ def test_bearer_auth_rejects_expired_and_revoked_tokens(tmp_path) -> None:
 
 def test_memory_insert_200() -> None:
     client = _client()
-    response = client.post("/memory/insert", json=_conversation())
+    response = client.post("/memory/save", json=_conversation())
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
 
@@ -603,9 +603,9 @@ def test_bearer_auth_rejects_missing_and_invalid_tokens() -> None:
     client, _ = _auth_client()
 
     health = client.get("/health")
-    missing = client.post("/memory/search", json={"query": "hello"})
+    missing = client.post("/operator/memory/search", json={"query": "hello"})
     invalid = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={"Authorization": "Bearer wrong"},
     )
@@ -623,7 +623,7 @@ def test_multipart_import_preserves_hermes_session_boundaries_and_safe_receipts(
     export = (_IMPORT_FIXTURES / "hermes_sessions_anonymized.jsonl").read_bytes()
 
     response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "hermes-session-jsonl"},
         files={"file": ("ignored/server/path.jsonl", export, "application/x-ndjson")},
     )
@@ -670,7 +670,7 @@ def test_multipart_import_schema_override_matches_cli_contract() -> None:
     }
 
     response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={
             "parser": "hermes-session-jsonl",
             "source": "reviewed-hermes",
@@ -724,7 +724,7 @@ def test_multipart_import_supports_registered_export_parsers(
     client, _, _ = _import_client()
 
     response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": parser},
         files={"file": (fixture_name, (_IMPORT_FIXTURES / fixture_name).read_bytes(), media_type)},
     )
@@ -738,7 +738,7 @@ def test_multipart_deepseek_share_rejects_account_export_without_echoing_content
     fixture_name = "deepseek_account_export_shape_synthetic.json"
 
     response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "deepseek-share-json"},
         files={
             "file": (
@@ -757,7 +757,7 @@ def test_multipart_deepseek_share_rejects_account_export_without_echoing_content
 def test_multipart_import_supports_manual_plain_text() -> None:
     client, _, _ = _import_client()
     response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "manual"},
         files={
             "file": (
@@ -775,19 +775,19 @@ def test_multipart_import_supports_manual_plain_text() -> None:
 def test_multipart_import_requires_write_scope_for_bearer_and_oauth() -> None:
     bearer, _ = _auth_client()
     missing = bearer.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "manual"},
         files={"file": ("chat.txt", b"User: hi", "text/plain")},
     )
     accepted = bearer.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "manual"},
         files={"file": ("chat.txt", b"User: hi", "text/plain")},
         headers={"Authorization": "Bearer token-a"},
     )
     oauth = _oauth_client()
     read_only = oauth.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "manual"},
         files={"file": ("chat.txt", b"User: hi", "text/plain")},
         headers={"Authorization": f"Bearer {_oauth_token(scope='memory:read')}"},
@@ -820,7 +820,7 @@ def test_multipart_import_rejects_invalid_fields_and_files(
 ) -> None:
     client, _, _ = _import_client()
 
-    response = client.post("/memory/import", data=data, files=files)
+    response = client.post("/operator/memory/import", data=data, files=files)
 
     assert response.status_code == status
     assert message in response.text
@@ -829,7 +829,7 @@ def test_multipart_import_rejects_invalid_fields_and_files(
 def test_multipart_import_rejects_duplicate_and_unknown_form_fields() -> None:
     client, _, _ = _import_client()
     duplicate = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         files=[
             ("parser", (None, "manual")),
             ("parser", (None, "manual")),
@@ -837,7 +837,7 @@ def test_multipart_import_rejects_duplicate_and_unknown_form_fields() -> None:
         ],
     )
     unknown = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "manual", "path": "/server/secret"},
         files={"file": ("chat.txt", b"User: hi", "text/plain")},
     )
@@ -851,12 +851,12 @@ def test_multipart_import_rejects_duplicate_and_unknown_form_fields() -> None:
 def test_multipart_import_rejects_malformed_body_and_non_multipart_content() -> None:
     client, _, _ = _import_client()
     malformed = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         content=b"not-a-valid-boundary",
         headers={"Content-Type": "multipart/form-data; boundary=broken"},
     )
     wrong_type = client.post(
-        "/memory/import", content=b"{}", headers={"Content-Type": "application/json"}
+        "/operator/memory/import", content=b"{}", headers={"Content-Type": "application/json"}
     )
 
     assert malformed.status_code == 400
@@ -875,7 +875,7 @@ def test_multipart_import_rejects_malformed_body_and_non_multipart_content() -> 
 def test_multipart_import_rejects_invalid_schema(schema: bytes) -> None:
     client, _, _ = _import_client()
     response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "hermes-session-jsonl"},
         files={
             "file": (
@@ -896,7 +896,7 @@ def test_multipart_import_rejects_invalid_schema(schema: bytes) -> None:
 def test_multipart_import_rejects_schema_for_unsupported_parser() -> None:
     client, _, _ = _import_client()
     response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "manual", "schema": '{"version":1}'},
         files={"file": ("chat.txt", b"User: hi", "text/plain")},
     )
@@ -909,7 +909,7 @@ def test_multipart_import_enforces_schema_and_request_size_limits() -> None:
     client, _, _ = _import_client()
     oversized_schema = b'{"version":1,"role_field":"' + (b"x" * 65_536) + b'"}'
     schema_response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "hermes-session-jsonl"},
         files={
             "file": (
@@ -921,7 +921,7 @@ def test_multipart_import_enforces_schema_and_request_size_limits() -> None:
         },
     )
     request_response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         content=b"tiny",
         headers={
             "Content-Type": "multipart/form-data; boundary=x",
@@ -941,7 +941,7 @@ def test_multipart_import_enforces_file_part_limit(monkeypatch) -> None:
     monkeypatch.setattr(import_service, "MAX_IMPORT_FILE_BYTES", 10)
     client, _, _ = _import_client()
     response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "manual"},
         files={"file": ("chat.txt", b"User: more than ten bytes", "text/plain")},
     )
@@ -953,7 +953,7 @@ def test_multipart_import_enforces_file_part_limit(monkeypatch) -> None:
 def test_multipart_import_preserves_owner_isolation(tmp_path) -> None:
     client, _ = _sqlite_auth_client(tmp_path)
     imported = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "manual"},
         files={
             "file": (
@@ -966,12 +966,12 @@ def test_multipart_import_preserves_owner_isolation(tmp_path) -> None:
     )
     memory_id = imported.json()["results"][0]["id"]
     owner_a = client.post(
-        "/memory/retrieve",
+        "/operator/memory/retrieve",
         json={"id": memory_id},
         headers={"Authorization": "Bearer token-a"},
     )
     owner_b = client.post(
-        "/memory/retrieve",
+        "/operator/memory/retrieve",
         json={"id": memory_id},
         headers={"Authorization": "Bearer token-b"},
     )
@@ -992,7 +992,7 @@ def test_multipart_import_parses_all_sessions_before_inserting(monkeypatch) -> N
 
     monkeypatch.setattr(agent, "ingest_messages", fake_ingest)
     response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "hermes-session-jsonl"},
         files={
             "file": (
@@ -1027,7 +1027,7 @@ def test_multipart_import_validates_all_sessions_before_inserting(monkeypatch) -
     monkeypatch.setattr(agent, "ingest_messages", fake_ingest)
     export = (_IMPORT_FIXTURES / "hermes_sessions_anonymized.jsonl").read_bytes()
     response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "hermes-session-jsonl"},
         files={"file": ("sessions.jsonl", export, "application/x-ndjson")},
     )
@@ -1054,7 +1054,7 @@ def test_multipart_import_returns_indexed_receipt_after_partial_storage_failure(
     monkeypatch.setattr(agent, "ingest_messages", fake_ingest)
     export = (_IMPORT_FIXTURES / "hermes_sessions_anonymized.jsonl").read_bytes()
     response = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         data={"parser": "hermes-session-jsonl"},
         files={"file": ("sessions.jsonl", export, "application/x-ndjson")},
     )
@@ -1098,7 +1098,7 @@ def test_import_api_reports_reimport_outcomes_without_private_details(monkeypatc
     bodies = []
     for _ in range(5):
         response = client.post(
-            "/memory/import",
+            "/operator/memory/import",
             data={"parser": "opencode-session-json"},
             files={"file": ("session.json", export, "application/json")},
         )
@@ -1126,8 +1126,8 @@ def test_multipart_import_preserves_save_intent_policies() -> None:
         "files": {"file": ("chat.txt", b"User: remember the amber arch", "text/plain")},
     }
 
-    strict_response = strict.post("/memory/import", **request)
-    pending_response = pending.post("/memory/import", **request)
+    strict_response = strict.post("/operator/memory/import", **request)
+    pending_response = pending.post("/operator/memory/import", **request)
 
     assert strict_response.status_code == 400
     assert "save_intent_required" in strict_response.text
@@ -1139,7 +1139,7 @@ def test_multipart_import_preserves_save_intent_policies() -> None:
 
 def test_multipart_import_is_documented_in_openapi() -> None:
     schema = _client().get("/openapi.json").json()
-    operation = schema["paths"]["/memory/import"]["post"]
+    operation = schema["paths"]["/operator/memory/import"]["post"]
     request_body = operation["requestBody"]["content"]["multipart/form-data"]["schema"]
 
     assert set(request_body["required"]) == {"file", "parser"}
@@ -1186,19 +1186,19 @@ def test_oauth_auth_rejects_missing_wrong_audience_and_query_tokens(
     expired = _oauth_token(exp=int(time.time()) - 1)
     query_token_value = _oauth_token()
 
-    missing = client.post("/memory/search", json={"query": "hello"})
+    missing = client.post("/operator/memory/search", json={"query": "hello"})
     wrong = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={"Authorization": f"Bearer {wrong_audience}"},
     )
     with caplog.at_level(logging.INFO):
         query_token = client.post(
-            f"/memory/search?access_token={query_token_value}",
+            f"/operator/memory/search?access_token={query_token_value}",
             json={"query": "hello"},
         )
     expired_response = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={"Authorization": f"Bearer {expired}"},
     )
@@ -1219,17 +1219,17 @@ def test_oauth_auth_accepts_valid_token_and_enforces_scopes() -> None:
     full_token = _oauth_token()
 
     read_response = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={"Authorization": f"Bearer {read_token}"},
     )
     write_response = client.post(
-        "/memory/insert",
+        "/memory/save",
         json=_conversation(),
         headers={"Authorization": f"Bearer {read_token}"},
     )
     full_response = client.post(
-        "/memory/insert",
+        "/memory/save",
         json=_conversation(),
         headers={"Authorization": f"Bearer {full_token}"},
     )
@@ -1267,17 +1267,17 @@ def test_external_oidc_auth_uses_provider_metadata_and_keycloak_role_scopes(
     metadata = client.get("/.well-known/oauth-protected-resource/mcp")
     ready = client.get("/ready")
     search = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={"Authorization": f"Bearer {read_token}"},
     )
     denied = client.post(
-        "/memory/insert",
+        "/memory/save",
         json=_conversation(),
         headers={"Authorization": f"Bearer {read_token}"},
     )
     inserted = client.post(
-        "/memory/insert",
+        "/memory/save",
         json=_conversation(),
         headers={"Authorization": f"Bearer {writer_token}"},
     )
@@ -1324,7 +1324,7 @@ def test_external_oidc_domain_allowlist_rejects_unverified_identity_before_sync(
     )
 
     response = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={
             "Authorization": (
@@ -1347,19 +1347,19 @@ def test_external_oidc_refreshes_changed_profile_claims_without_changing_owner(
     client, key, store = _external_oidc_client(monkeypatch, tmp_path)
 
     first = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={"Authorization": f"Bearer {_external_oidc_token(key)}"},
     )
     updated = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={
             "Authorization": f"Bearer {_external_oidc_token(key, preferred_username='alice-2', name='Alice Updated', email='updated@example.test')}"
         },
     )
     missing = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={
             "Authorization": f"Bearer {_external_oidc_token(key, preferred_username=None, name=None, email=None)}"
@@ -1409,7 +1409,7 @@ def test_external_oidc_auth_rejects_wrong_audience(
     token = _external_oidc_token(key, aud="another-service")
 
     response = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -1425,12 +1425,12 @@ def test_hub_oauth_token_cannot_widen_claim_scopes_from_stored_context(tmp_path)
     store.create_auth_token(owner_id="owner-a", token=token, scopes=["memory:read", "memory:write"])
 
     search = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={"Authorization": f"Bearer {token}"},
     )
     insert = client.post(
-        "/memory/insert",
+        "/memory/save",
         json=_conversation(),
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -1446,12 +1446,12 @@ def test_external_oauth_token_cannot_borrow_stored_context_scopes(tmp_path) -> N
     store.create_auth_token(owner_id="owner-a", token=token, scopes=["memory:read", "memory:write"])
 
     search = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={"Authorization": f"Bearer {token}"},
     )
     insert = client.post(
-        "/memory/insert",
+        "/memory/save",
         json=_conversation(),
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -1467,7 +1467,7 @@ def test_hub_oauth_token_rejects_stored_owner_mismatch(tmp_path) -> None:
     store.create_auth_token(owner_id="owner-b", token=token)
 
     response = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "hello"},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -1587,27 +1587,27 @@ def test_oauth_auth_accepts_mcp_tools_list_with_session() -> None:
     assert initialize.status_code == 200
     assert session_id
     assert tools_list.status_code == 200
-    assert "memory_search" in tools_list.text
     tools = _mcp_event_result(tools_list.text)["tools"]
     assert isinstance(tools, list)
     tools_by_name = {
         tool["name"]: tool for tool in tools if isinstance(tool, dict) and "name" in tool
     }
-    insert = tools_by_name["memory_insert"]
-    insert_annotations = insert["annotations"]
-    assert insert_annotations["readOnlyHint"] is False
-    assert insert_annotations["destructiveHint"] is False
-    assert insert_annotations["idempotentHint"] is False
-    insert_auth = insert["_meta"]["ai-memory-hub/auth"]
-    assert insert_auth["auth_mode"] == "oauth_resource_server"
-    assert insert_auth["required_scopes"] == ["memory:read", "memory:write"]
-    assert insert_auth["write_scope"] == "memory:write"
-    assert "deduplicated" in insert_auth["retry_behavior"]
-    search = tools_by_name["memory_search"]
-    assert search["annotations"]["readOnlyHint"] is True
-    search_auth = search["_meta"]["ai-memory-hub/auth"]
-    assert search_auth["required_scopes"] == ["memory:read"]
-    assert "write_scope" not in search_auth
+    assert set(tools_by_name) == {"memory_save", "memory_ask"}
+    save = tools_by_name["memory_save"]
+    save_annotations = save["annotations"]
+    assert save_annotations["readOnlyHint"] is False
+    assert save_annotations["destructiveHint"] is False
+    assert save_annotations["idempotentHint"] is False
+    save_auth = save["_meta"]["ai-memory-hub/auth"]
+    assert save_auth["auth_mode"] == "oauth_resource_server"
+    assert save_auth["required_scopes"] == ["memory:read", "memory:write"]
+    assert save_auth["write_scope"] == "memory:write"
+    assert "deduplicated" in save_auth["retry_behavior"]
+    ask = tools_by_name["memory_ask"]
+    assert ask["annotations"]["readOnlyHint"] is True
+    ask_auth = ask["_meta"]["ai-memory-hub/auth"]
+    assert ask_auth["required_scopes"] == ["memory:read"]
+    assert "write_scope" not in ask_auth
 
 
 def test_oauth_mcp_write_tool_requires_write_scope() -> None:
@@ -1638,21 +1638,21 @@ def test_oauth_mcp_write_tool_requires_write_scope() -> None:
                 "id": 2,
                 "method": "tools/call",
                 "params": {
-                    "name": "memory_insert",
+                    "name": "memory_save",
                     "arguments": {"conversation_json": payload},
                 },
             },
             headers={**base_headers, "Mcp-Session-Id": session_id or ""},
         )
-        read_search = client.post(
+        read_ask = client.post(
             "/mcp/",
             json={
                 "jsonrpc": "2.0",
                 "id": 3,
                 "method": "tools/call",
                 "params": {
-                    "name": "memory_search",
-                    "arguments": {"query": "hello", "top_k": 5},
+                    "name": "memory_ask",
+                    "arguments": {"question": "hello", "top_k": 5},
                 },
             },
             headers={**base_headers, "Mcp-Session-Id": session_id or ""},
@@ -1674,8 +1674,8 @@ def test_oauth_mcp_write_tool_requires_write_scope() -> None:
         == "api.auth / api.oauth.scopes_supported / MCP client Authorization bearer token"
     )
     assert "MCP client/server auth configuration" in insert_payload["auth_config_hint"]
-    assert read_search.status_code == 200
-    assert _mcp_result_payload(read_search.text)["status"] == "ok"
+    assert read_ask.status_code == 200
+    assert _mcp_result_payload(read_ask.text)["status"] == "ok"
 
 
 def test_bearer_auth_stamps_owner_and_isolates_memory() -> None:
@@ -1693,12 +1693,12 @@ def test_bearer_auth_stamps_owner_and_isolates_memory() -> None:
         {"role": "user", "text": "I own a red Fender camera."}
     ]
 
-    insert_a = client.post("/memory/insert", json=owner_a_payload, headers=owner_a_headers)
-    insert_b = client.post("/memory/insert", json=owner_b_payload, headers=owner_b_headers)
-    search_a = client.post("/memory/search", json={"query": "camera"}, headers=owner_a_headers)
-    search_b = client.post("/memory/search", json={"query": "camera"}, headers=owner_b_headers)
+    insert_a = client.post("/memory/save", json=owner_a_payload, headers=owner_a_headers)
+    insert_b = client.post("/memory/save", json=owner_b_payload, headers=owner_b_headers)
+    search_a = client.post("/operator/memory/search", json={"query": "camera"}, headers=owner_a_headers)
+    search_b = client.post("/operator/memory/search", json={"query": "camera"}, headers=owner_b_headers)
     retrieve_cross = client.post(
-        "/memory/retrieve", json={"id": owner_a_payload["id"]}, headers=owner_b_headers
+        "/operator/memory/retrieve", json={"id": owner_a_payload["id"]}, headers=owner_b_headers
     )
     ask_a = client.post(
         "/memory/ask", json={"question": "What camera do I own?"}, headers=owner_a_headers
@@ -1723,10 +1723,10 @@ def test_bearer_auth_exposes_visible_project_helpers(tmp_path) -> None:
     owner_b_headers = {"Authorization": "Bearer token-b"}
     owner_c_headers = {"Authorization": "Bearer token-c"}
 
-    owner_a_projects = client.get("/memory/projects", headers=owner_a_headers)
-    owner_b_shared = client.get("/memory/projects/shared-321", headers=owner_b_headers)
-    owner_c_shared = client.get("/memory/projects/shared-321", headers=owner_c_headers)
-    owner_a_default = client.get("/memory/projects/default", headers=owner_a_headers)
+    owner_a_projects = client.get("/operator/memory/projects", headers=owner_a_headers)
+    owner_b_shared = client.get("/operator/memory/projects/shared-321", headers=owner_b_headers)
+    owner_c_shared = client.get("/operator/memory/projects/shared-321", headers=owner_c_headers)
+    owner_a_default = client.get("/operator/memory/projects/default", headers=owner_a_headers)
 
     assert owner_a_projects.status_code == 200
     project_ids = {project["id"] for project in owner_a_projects.json()["results"]}
@@ -1759,26 +1759,26 @@ def test_bearer_auth_allows_shared_project_collaboration(tmp_path) -> None:
     ]
 
     private_insert = client.post(
-        "/memory/insert", json=private_payload, headers=owner_a_headers
+        "/memory/save", json=private_payload, headers=owner_a_headers
     )
     shared_insert = client.post(
-        "/memory/insert", json=shared_payload, headers=owner_a_headers
+        "/memory/save", json=shared_payload, headers=owner_a_headers
     )
     owner_b_shared_search = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "Velvet Lantern", "project_id": "shared-321"},
         headers=owner_b_headers,
     )
     owner_b_default_search = client.post(
-        "/memory/search", json={"query": "cobalt"}, headers=owner_b_headers
+        "/operator/memory/search", json={"query": "cobalt"}, headers=owner_b_headers
     )
     owner_c_shared_search = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "Velvet Lantern", "project_id": "shared-321"},
         headers=owner_c_headers,
     )
     reader_write = client.post(
-        "/memory/insert",
+        "/memory/save",
         json={**_conversation(), "project_id": "shared-321"},
         headers=owner_d_headers,
     )
@@ -1811,7 +1811,7 @@ def test_bearer_project_denials_cover_http_routes_without_leaking_text(tmp_path)
         {"role": "user", "text": f"The sealed project phrase is {phrase}."}
     ]
     owner_e_headers = {"Authorization": "Bearer token-e"}
-    seed = client.post("/memory/insert", json=hidden_payload, headers=owner_e_headers)
+    seed = client.post("/memory/save", json=hidden_payload, headers=owner_e_headers)
     assert seed.status_code == 200, seed.text
     memory_id = seed.json()["id"]
 
@@ -1819,9 +1819,9 @@ def test_bearer_project_denials_cover_http_routes_without_leaking_text(tmp_path)
     for token in ("token-a", "token-b", "token-c", "token-d"):
         headers = {"Authorization": f"Bearer {token}"}
         denied = [
-            client.get("/memory/projects/other-999", headers=headers),
+            client.get("/operator/memory/projects/other-999", headers=headers),
             client.post(
-                "/memory/search",
+                "/operator/memory/search",
                 json={"query": phrase, "project_id": "other-999"},
                 headers=headers,
             ),
@@ -1831,27 +1831,27 @@ def test_bearer_project_denials_cover_http_routes_without_leaking_text(tmp_path)
                 headers=headers,
             ),
             client.post(
-                "/memory/retrieve",
+                "/operator/memory/retrieve",
                 json={"id": memory_id, "project_id": "other-999"},
                 headers=headers,
             ),
             client.post(
-                "/memory/insert",
+                "/memory/save",
                 json={**_conversation(), "project_id": "other-999"},
                 headers=headers,
             ),
             client.post(
-                "/memory/facts/search",
+                "/operator/memory/facts/search",
                 json={"subject": "user", "project_id": "other-999"},
                 headers=headers,
             ),
             client.post(
-                "/memory/profile/get",
+                "/operator/memory/profile/get",
                 json={"subject": "user", "project_id": "other-999"},
                 headers=headers,
             ),
             client.post(
-                "/memory/facts/supersede",
+                "/operator/memory/facts/supersede",
                 json={
                     "fact_id": "11111111-1111-4111-8111-111111111111",
                     "superseded_by": "22222222-2222-4222-8222-222222222222",
@@ -1867,10 +1867,10 @@ def test_bearer_project_denials_cover_http_routes_without_leaking_text(tmp_path)
 
     owner_a_headers = {"Authorization": "Bearer token-a"}
     hidden_retrieve = client.post(
-        "/memory/retrieve", json={"id": memory_id}, headers=owner_a_headers
+        "/operator/memory/retrieve", json={"id": memory_id}, headers=owner_a_headers
     )
     hidden_search = client.post(
-        "/memory/search", json={"query": phrase}, headers=owner_a_headers
+        "/operator/memory/search", json={"query": phrase}, headers=owner_a_headers
     )
     hidden_ask = client.post(
         "/memory/ask", json={"question": phrase}, headers=owner_a_headers
@@ -1894,7 +1894,7 @@ def test_bearer_mcp_project_denial_matches_http_without_leaking_text(tmp_path) -
     shared_payload["messages"] = [{"role": "user", "text": phrase}]
     shared_payload["project_id"] = "shared-321"
     with client:
-        seed = client.post("/memory/insert", json=shared_payload, headers=owner_a_headers)
+        seed = client.post("/memory/save", json=shared_payload, headers=owner_a_headers)
         assert seed.status_code == 200, seed.text
 
         initialize_payload = {
@@ -1919,18 +1919,13 @@ def test_bearer_mcp_project_denial_matches_http_without_leaking_text(tmp_path) -
         for request_id, name, arguments in (
             (
                 2,
-                "memory_search",
-                {"query": phrase, "project_id": "shared-321"},
+                "memory_ask",
+                {"question": phrase, "project_id": "shared-321"},
             ),
             (
                 3,
-                "memory_insert",
+                "memory_save",
                 {"conversation_json": _conversation(), "project_id": "shared-321"},
-            ),
-            (
-                4,
-                "memory_retrieve",
-                {"id": seed.json()["id"], "project_id": "shared-321"},
             ),
         ):
             response = client.post(
@@ -1957,15 +1952,15 @@ def test_api_memory_operations_record_audit_events_with_request_id(tmp_path) -> 
         {"role": "user", "text": "Audit trail remembers the Europa mission."}
     ]
 
-    insert = client.post("/memory/insert", json=payload, headers=headers)
+    insert = client.post("/memory/save", json=payload, headers=headers)
     memory_id = insert.json()["id"]
     search = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "Europa mission"},
         headers=headers,
     )
     retrieve = client.post(
-        "/memory/retrieve",
+        "/operator/memory/retrieve",
         json={"id": memory_id},
         headers=headers,
     )
@@ -1989,7 +1984,7 @@ def test_api_project_access_denied_records_audit_event(tmp_path) -> None:
     client, store = _sqlite_auth_client(tmp_path)
 
     response = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": "Velvet Lantern", "project_id": "shared-321"},
         headers={"Authorization": "Bearer token-c", "x-request-id": "req-denied"},
     )
@@ -2011,7 +2006,7 @@ def test_memory_insert_400_on_invalid_schema() -> None:
     bad_payload = _conversation()
     bad_payload.pop("messages")
 
-    response = client.post("/memory/insert", json=bad_payload)
+    response = client.post("/memory/save", json=bad_payload)
     assert response.status_code == 400
 
 
@@ -2020,7 +2015,7 @@ def test_memory_insert_rejects_cross_project_lineage(tmp_path) -> None:
     headers = {"Authorization": "Bearer token-a"}
     parent = _conversation()
     parent["metadata"]["handoff_at"] = "2026-01-01T00:00:00Z"
-    assert client.post("/memory/insert", json=parent, headers=headers).status_code == 200
+    assert client.post("/memory/save", json=parent, headers=headers).status_code == 200
 
     child = _conversation()
     child["id"] = "22222222-2222-4222-8222-222222222222"
@@ -2033,7 +2028,7 @@ def test_memory_insert_rejects_cross_project_lineage(tmp_path) -> None:
         }
     )
 
-    response = client.post("/memory/insert", json=child, headers=headers)
+    response = client.post("/memory/save", json=child, headers=headers)
 
     assert response.status_code == 400
     assert "lineage_parent_not_accessible" in response.text
@@ -2049,20 +2044,20 @@ def test_memory_search_and_retrieve() -> None:
             "source_session_id": "session-1",
         }
     )
-    client.post("/memory/insert", json=payload)
+    client.post("/memory/save", json=payload)
 
-    search = client.post("/memory/search", json={"query": "hello", "top_k": 3})
+    search = client.post("/operator/memory/search", json={"query": "hello", "top_k": 3})
     assert search.status_code == 200
     assert search.json()["status"] == "ok"
 
     handoffs = client.post(
-        "/memory/search", json={"query": "hello", "handoff_only": True}
+        "/operator/memory/search", json={"query": "hello", "handoff_only": True}
     )
     assert handoffs.status_code == 200
     assert [row["id"] for row in handoffs.json()["results"]] == [payload["id"]]
 
     provenance = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={
             "query": "hello",
             "source_client": "codex-cli",
@@ -2072,7 +2067,7 @@ def test_memory_search_and_retrieve() -> None:
     assert provenance.status_code == 200
     assert [row["id"] for row in provenance.json()["results"]] == [payload["id"]]
 
-    retrieve = client.post("/memory/retrieve", json={"id": payload["id"]})
+    retrieve = client.post("/operator/memory/retrieve", json={"id": payload["id"]})
     assert retrieve.status_code == 200
     assert retrieve.json()["memory"]["id"] == payload["id"]
     assert "hash" not in retrieve.json()["memory"]["messages"][0]
@@ -2087,15 +2082,15 @@ def test_search_and_ask_apply_shared_natural_language_query_plan() -> None:
     opencode["source"] = "opencode"
     opencode["timestamp"] = "2026-02-01T00:00:00Z"
     opencode["messages"] = [{"role": "user", "text": "hello from opencode"}]
-    client.post("/memory/insert", json=chatgpt)
-    client.post("/memory/insert", json=opencode)
+    client.post("/memory/save", json=chatgpt)
+    client.post("/memory/save", json=opencode)
 
     natural_query = (
         "find my ChatGPT conversations about hello "
         "from 2026-01-01 to 2026-01-01"
     )
     search = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={"query": natural_query, "include_query_plan": True},
     )
     ask = client.post(
@@ -2119,7 +2114,7 @@ def test_search_and_ask_apply_shared_natural_language_query_plan() -> None:
 def test_memory_ask() -> None:
     client = _client()
     payload = _conversation()
-    client.post("/memory/insert", json=payload)
+    client.post("/memory/save", json=payload)
 
     ask = client.post("/memory/ask", json={"question": "what did I say?", "top_k": 3})
     assert ask.status_code == 200
@@ -2151,8 +2146,8 @@ def test_memory_ask_returns_historical_user_questions_with_interpreted_scope() -
     distractor["source"] = "codex"
     distractor["timestamp"] = "2026-08-24T10:00:00Z"
     distractor["messages"] = [{"role": "user", "text": "Wrong source question?"}]
-    client.post("/memory/insert", json=hermes)
-    client.post("/memory/insert", json=distractor)
+    client.post("/memory/save", json=hermes)
+    client.post("/memory/save", json=distractor)
 
     ask = client.post(
         "/memory/ask",
@@ -2195,8 +2190,8 @@ def test_memory_ask_accepts_conversation_filters() -> None:
         "source_client": "opencode",
         "source_session_id": "opencode-session-1",
     }
-    client.post("/memory/insert", json=first)
-    client.post("/memory/insert", json=second)
+    client.post("/memory/save", json=first)
+    client.post("/memory/save", json=second)
 
     ask = client.post(
         "/memory/ask",
@@ -2221,7 +2216,7 @@ def test_provenance_filter_does_not_bypass_project_authorization(tmp_path) -> No
     client, _store = _sqlite_auth_client(tmp_path)
 
     response = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         json={
             "query": "Velvet Lantern",
             "project_id": "shared-321",
@@ -2236,7 +2231,7 @@ def test_provenance_filter_does_not_bypass_project_authorization(tmp_path) -> No
 def test_memory_ask_accepts_context_budget() -> None:
     client = _client()
     payload = _conversation()
-    client.post("/memory/insert", json=payload)
+    client.post("/memory/save", json=payload)
 
     ask = client.post(
         "/memory/ask",
@@ -2258,7 +2253,7 @@ def test_memory_ask_returns_ephemeral_handoff_packet() -> None:
     payload["messages"] = [
         {"role": "assistant", "text": "handoffapi Next step: review the cited change"}
     ]
-    client.post("/memory/insert", json=payload)
+    client.post("/memory/save", json=payload)
 
     ask = client.post(
         "/memory/ask",
@@ -2289,13 +2284,13 @@ def test_memory_fact_endpoints() -> None:
     payload["messages"] = [
         {"role": "user", "text": "I own a compact camera with zoom lens, cherry."}
     ]
-    client.post("/memory/insert", json=payload)
+    client.post("/memory/save", json=payload)
 
     facts = client.post(
-        "/memory/facts/search",
+        "/operator/memory/facts/search",
         json={"subject": "user", "predicate": "owns_item"},
     )
-    profile = client.post("/memory/profile/get", json={"subject": "user"})
+    profile = client.post("/operator/memory/profile/get", json={"subject": "user"})
     ask = client.post("/memory/ask", json={"question": "What camera do I own?"})
 
     assert facts.status_code == 200

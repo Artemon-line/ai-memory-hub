@@ -5,7 +5,7 @@ import pytest
 from memory.config import MetricsConfig, parse_config
 from memory.ingestion.base_agent import BaseIngestionAgent
 from memory.interfaces import mcp_server
-from memory.interfaces.mcp_server import build_tool_handlers
+from memory.interfaces.mcp_server import _build_internal_tool_handlers
 from memory.observability import metrics as metrics_module
 from memory.observability.metrics import metrics
 
@@ -85,7 +85,7 @@ def test_metrics_setup_does_not_raise_when_optional_dependencies_are_missing(
 @pytest.mark.asyncio
 async def test_mcp_tool_metrics_increment_for_success_and_error() -> None:
     agent = StubAgent(config={"providers": {"agent": "mvp"}, "interfaces": {"api": "true"}})
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
 
     success = await handlers["memory_validate"](
         {
@@ -151,7 +151,7 @@ async def test_mcp_tool_wrapper_creates_safe_manual_span(monkeypatch) -> None:
         return FakeSpanContext(name, attributes)
 
     monkeypatch.setattr(mcp_server, "start_observability_span", fake_span)
-    handlers = build_tool_handlers(StubAgent(config={"providers": {"agent": "mvp"}}))
+    handlers = _build_internal_tool_handlers(StubAgent(config={"providers": {"agent": "mvp"}}))
 
     result = await handlers["memory_validate"](
         {

@@ -12,6 +12,7 @@ from memory.ingestion.mvp_ingestion_agent import MVPIngestionAgent
 from memory.interfaces import mcp_server
 from memory.interfaces.mcp_response_format import format_search_response
 from memory.interfaces.mcp_server import (
+    _build_internal_tool_handlers,
     _deterministic_sort,
     _emit_mcp_tool_log,
     build_tool_handlers,
@@ -150,7 +151,7 @@ def test_mcp_search_sort_preserves_conversation_group_score() -> None:
 async def test_mcp_insert_records_audit_event_with_tool_request_id() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     ctx = StubMCPContextWithRequestId()
 
     result = await handlers["memory_insert"](
@@ -238,7 +239,7 @@ async def test_mcp_tool_handlers_insert_search_retrieve() -> None:
     agent = MVPIngestionAgent(
         config={"providers": {"agent": "mvp"}}, runtime=_runtime()
     )
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     ctx = StubMCPContext()
 
     validate_result = await handlers["memory_validate"](_conversation(), ctx=ctx)
@@ -323,7 +324,7 @@ async def test_mcp_tool_handlers_insert_search_retrieve() -> None:
 async def test_mcp_search_response_format_controls_conversation_payloads() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     payload = _conversation()
     payload["metadata"]["summary"] = "User greeted MCP in a compact response test."
     payload["metadata"]["thread_id"] = "thread-response-format"
@@ -385,7 +386,7 @@ def test_mcp_concise_search_drops_undocumented_top_level_fields() -> None:
 async def test_mcp_concise_search_truncates_large_chunk_text() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     long_text = "hello " + ("large evidence text " * 80)
     payload = _conversation()
     payload["messages"] = [{"role": "user", "text": long_text}]
@@ -407,7 +408,7 @@ async def test_mcp_tool_handlers_keep_reads_responsive_during_slow_insert(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=_runtime())
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     insert_started = threading.Event()
     release_insert = threading.Event()
 
@@ -447,7 +448,7 @@ async def test_mcp_tool_handlers_keep_reads_responsive_during_slow_insert(
 @pytest.mark.asyncio
 async def test_mcp_tool_handlers_expose_project_helpers() -> None:
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=_runtime())
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
 
     project_list = await handlers["memory_project_list"]()
     default_project = await handlers["memory_project_default_get"]()
@@ -468,7 +469,7 @@ async def test_mcp_permission_denied_response_does_not_echo_exception_text(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=_runtime())
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     sentinel = "D:/private/backend.db::sensitive-identifier"
 
     async def deny(*_args: object, **_kwargs: object) -> dict[str, object]:
@@ -488,7 +489,7 @@ async def test_mcp_permission_denied_response_does_not_echo_exception_text(
 async def test_mcp_tool_handlers_accept_project_id_argument() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     payload = _conversation()
     payload["messages"] = [{"role": "user", "text": "shared workspace note"}]
 
@@ -508,7 +509,7 @@ async def test_mcp_tool_handlers_accept_project_id_argument() -> None:
 async def test_mcp_fact_tools_return_profile_facts() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     payload = _conversation()
     payload["metadata"]["save_intent"] = "explicit_user_request"
     payload["metadata"]["save_intent_source"] = "codex"
@@ -549,7 +550,7 @@ async def test_mcp_fact_tools_return_profile_facts() -> None:
 async def test_mcp_fact_and_profile_concise_format_reduces_fact_payloads() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     payload = _conversation()
     payload["metadata"]["save_intent"] = "explicit_user_request"
     payload["messages"] = [
@@ -586,7 +587,7 @@ async def test_mcp_fact_and_profile_concise_format_reduces_fact_payloads() -> No
 async def test_mcp_concise_ask_includes_latest_value_metadata() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     older = _conversation()
     older["id"] = "11111111-1111-4111-8111-111111111111"
     older["source"] = "codex"
@@ -618,7 +619,7 @@ async def test_mcp_fact_and_profile_concise_deduplicates_and_limits_rows(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=_runtime())
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     fact_search_kwargs: list[dict[str, Any]] = []
     facts = [
         {
@@ -703,14 +704,14 @@ async def test_mcp_fact_and_profile_concise_deduplicates_and_limits_rows(
 
 def test_mcp_does_not_expose_agent_facing_forget_or_delete_tools() -> None:
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=_runtime())
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
 
     assert all("forget" not in name and "delete" not in name and "purge" not in name for name in handlers)
 
 
 def test_mcp_tool_policies_cover_registered_handlers() -> None:
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=_runtime())
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
 
     expected_public_names = set(handlers)
     assert expected_public_names == set(mcp_server.TOOL_DESCRIPTIONS)
@@ -720,7 +721,7 @@ def test_mcp_tool_policies_cover_registered_handlers() -> None:
 @pytest.mark.asyncio
 async def test_memory_lookup_combines_compact_read_operations() -> None:
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=_runtime())
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
 
     result = await handlers["memory_lookup"]("hello", top_k=2)
 
@@ -737,7 +738,7 @@ async def test_memory_lookup_combines_compact_read_operations() -> None:
 async def test_mcp_tool_handlers_accept_codex_style_payload() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     payload = {
         "source": "codex-cli",
         "tags": ["mcp-test", "ai-memory-hub"],
@@ -768,7 +769,7 @@ async def test_mcp_tool_handlers_accept_codex_style_payload() -> None:
 async def test_mcp_tool_handlers_generate_id_when_missing() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     payload = {
         "source": "codex-cli",
         "messages": [{"role": "user", "text": "auto id test"}],
@@ -868,7 +869,7 @@ async def test_memory_save_stores_correction_event_and_updates_normal_projection
 async def test_mcp_tool_handlers_reject_invalid_explicit_id() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
     payload = {
         "id": "not-a-uuid",
         "source": "codex-cli",
@@ -888,7 +889,7 @@ async def test_mcp_tool_handlers_invalid_inputs_return_consistent_errors() -> No
     agent = MVPIngestionAgent(
         config={"providers": {"agent": "mvp"}}, runtime=_runtime()
     )
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
 
     validate_invalid_type = await handlers["memory_validate"]("invalid")  # type: ignore[arg-type]
     assert validate_invalid_type["status"] == "error"
@@ -949,7 +950,7 @@ async def test_mcp_tool_handlers_search_pagination_and_filters() -> None:
     agent = MVPIngestionAgent(
         config={"providers": {"agent": "mvp"}}, runtime=_runtime()
     )
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
 
     handoff = _conversation()
     handoff["metadata"].update(
@@ -1087,7 +1088,7 @@ async def test_mcp_tool_handlers_search_pagination_and_filters() -> None:
 async def test_mcp_tool_handlers_payload_compatibility_gemini_style() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
 
     # Gemini-style payload often uses 'content' instead of 'text'
     # and might include extra metadata fields
@@ -1116,7 +1117,7 @@ async def test_mcp_tool_handlers_payload_compatibility_gemini_style() -> None:
 async def test_mcp_tool_handlers_payload_compatibility_copilot_style() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
 
     # Copilot-style payload might use top-level 'tags' (which we normalize)
     # and deep metadata
@@ -1142,7 +1143,7 @@ async def test_mcp_tool_handlers_payload_compatibility_copilot_style() -> None:
 async def test_mcp_tool_handlers_payload_compatibility_chatgpt_style() -> None:
     runtime = _runtime()
     agent = MVPIngestionAgent(config={"providers": {"agent": "mvp"}}, runtime=runtime)
-    handlers = build_tool_handlers(agent)
+    handlers = _build_internal_tool_handlers(agent)
 
     # ChatGPT-style might use 'conversation' as a key for the message list
     # and 'saved_at' in metadata

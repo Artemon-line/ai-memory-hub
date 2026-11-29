@@ -16,6 +16,7 @@ from memory.backend.vector_store import InMemoryVectorStore
 from memory.config import ensure_token_hash_secret, parse_config
 from memory.ingestion import mvp_ingestion
 from memory.ingestion.mvp_ingestion_agent import MVPIngestionAgent
+from tests.integration.operator_adapter import call_operator_adapter
 
 
 class _StubEmbedder:
@@ -182,6 +183,11 @@ def _call_tool(
     name: str,
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
+    operator_result = call_operator_adapter(
+        client, headers, name=name, arguments=arguments
+    )
+    if operator_result is not None:
+        return operator_result
     response = client.post(
         "/mcp/",
         json={
@@ -214,11 +220,11 @@ def test_mcp_transport_keeps_read_session_responsive_during_slow_insert(
         assert release_insert.wait(timeout=5.0)
         return {"status": "ok", "id": "d9fd4c95-9cb3-4fd5-b967-3027f8863210"}
 
-    def fast_search(*_args: object, **_kwargs: object) -> dict[str, object]:
-        return {"status": "ok", "results": [], "cursor": None}
+    def fast_ask(*_args: object, **_kwargs: object) -> dict[str, object]:
+        return {"status": "ok", "answer": "No matching memories.", "citations": []}
 
     monkeypatch.setattr(agent._service, "ingest_messages", slow_ingest_messages)
-    monkeypatch.setattr(agent._service, "search", fast_search)
+    monkeypatch.setattr(agent._service, "ask", fast_ask)
 
     with _mcp_transport_client(agent) as client:
         insert_headers = _initialize_mcp(client)
@@ -230,27 +236,27 @@ def test_mcp_transport_keeps_read_session_responsive_during_slow_insert(
                 client,
                 insert_headers,
                 request_id=2,
-                name="memory_insert",
+                name="memory_save",
                 arguments={"conversation_json": _conversation(text="slow mcp insert")},
             )
             assert insert_started.wait(timeout=5.0)
-            search_future = executor.submit(
+            ask_future = executor.submit(
                 _call_tool,
                 client,
                 read_headers,
                 request_id=2,
-                name="memory_search",
-                arguments={"query": "anything", "top_k": 5},
+                name="memory_ask",
+                arguments={"question": "anything", "top_k": 5},
             )
             try:
-                search_result = search_future.result(timeout=5.0)
+                ask_result = ask_future.result(timeout=5.0)
                 assert not insert_future.done()
             finally:
                 release_insert.set()
             insert_result = insert_future.result(timeout=5.0)
 
-    assert search_result["status"] == "ok"
-    assert search_result["results"] == []
+    assert ask_result["status"] == "ok"
+    assert ask_result["answer"] == "No matching memories."
     assert insert_result["status"] == "ok"
 
 
@@ -258,16 +264,16 @@ def test_api_insert_then_mcp_retry_same_conversation_deduplicates(tmp_path: Path
     payload = _conversation(text="Dedup API then MCP phrase is amber clasp.")
 
     with _client(tmp_path) as client:
-        api_insert = client.post("/memory/insert", json=payload)
+        api_insert = client.post("/memory/save", json=payload)
         headers = _initialize_mcp(client)
         mcp_retry = _call_tool(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
-        retrieve = client.post("/memory/retrieve", json={"id": payload["id"]})
+        retrieve = client.post("/operator/memory/retrieve", json={"id": payload["id"]})
 
     assert api_insert.status_code == 200
     assert api_insert.json()["deduplicated"] is False
@@ -275,7 +281,6 @@ def test_api_insert_then_mcp_retry_same_conversation_deduplicates(tmp_path: Path
     assert mcp_retry["id"] == payload["id"]
     assert mcp_retry["deduplicated"] is True
     assert mcp_retry["appended_messages"] == 0
-    assert mcp_retry["embedded_chunks"] == 0
     assert retrieve.json()["memory"]["messages"][0]["text"] == payload["messages"][0]["text"]
 
 
@@ -288,10 +293,10 @@ def test_mcp_insert_then_api_retry_same_conversation_deduplicates(tmp_path: Path
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
-        api_retry = client.post("/memory/insert", json=payload)
+        api_retry = client.post("/memory/save", json=payload)
 
     assert mcp_insert["status"] == "ok"
     assert mcp_insert["deduplicated"] is False
@@ -321,16 +326,16 @@ def test_api_initial_thread_then_mcp_append_by_upstream_thread_metadata(
     continuation.pop("id")
 
     with _client(tmp_path) as client:
-        api_insert = client.post("/memory/insert", json=initial)
+        api_insert = client.post("/memory/save", json=initial)
         headers = _initialize_mcp(client)
         mcp_append = _call_tool(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": continuation},
         )
-        retrieve = client.post("/memory/retrieve", json={"id": initial["id"]})
+        retrieve = client.post("/operator/memory/retrieve", json={"id": initial["id"]})
 
     assert api_insert.status_code == 200
     assert mcp_append["status"] == "ok"
@@ -409,17 +414,17 @@ def test_concurrent_compatible_api_snapshots_preserve_ordered_suffix(
     complete_continuation.pop("id")
 
     with _sqlite_agent_client(tmp_path) as client:
-        initial_response = client.post("/memory/insert", json=initial)
+        initial_response = client.post("/memory/save", json=initial)
         assert initial_response.status_code == 200, initial_response.text
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
             futures = [
-                executor.submit(client.post, "/memory/insert", json=codex_continuation),
-                executor.submit(client.post, "/memory/insert", json=complete_continuation),
+                executor.submit(client.post, "/memory/save", json=codex_continuation),
+                executor.submit(client.post, "/memory/save", json=complete_continuation),
             ]
             append_responses = [future.result(timeout=5.0) for future in futures]
 
-        retrieve = client.post("/memory/retrieve", json={"id": initial["id"]})
+        retrieve = client.post("/operator/memory/retrieve", json={"id": initial["id"]})
 
     assert [response.status_code for response in append_responses] == [200, 200]
     appended_counts = sorted(
@@ -463,20 +468,20 @@ def test_concurrent_divergent_api_snapshots_never_merge_branches(
     right.pop("id")
 
     with _sqlite_agent_client(tmp_path) as client:
-        assert client.post("/memory/insert", json=initial).status_code == 200
+        assert client.post("/memory/save", json=initial).status_code == 200
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
             responses = [
                 future.result(timeout=5.0)
                 for future in (
-                    executor.submit(client.post, "/memory/insert", json=left),
-                    executor.submit(client.post, "/memory/insert", json=right),
+                    executor.submit(client.post, "/memory/save", json=left),
+                    executor.submit(client.post, "/memory/save", json=right),
                 )
             ]
-        retrieve = client.post("/memory/retrieve", json={"id": initial["id"]})
+        retrieve = client.post("/operator/memory/retrieve", json={"id": initial["id"]})
 
     assert sorted(response.status_code for response in responses) == [200, 400]
     conflict = next(response for response in responses if response.status_code == 400)
-    assert "divergent message history" in conflict.json()["detail"]
+    assert "divergent message history" in conflict.json()["detail"]["error_message"]
     stored_texts = [
         message["text"] for message in retrieve.json()["memory"]["messages"]
     ]
@@ -509,11 +514,11 @@ def test_mcp_initial_thread_then_api_append_by_upstream_thread_metadata(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": initial},
         )
-        api_append = client.post("/memory/insert", json=continuation)
-        retrieve = client.post("/memory/retrieve", json={"id": initial["id"]})
+        api_append = client.post("/memory/save", json=continuation)
+        retrieve = client.post("/operator/memory/retrieve", json={"id": initial["id"]})
 
     assert mcp_insert["status"] == "ok"
     assert api_append.status_code == 200
@@ -537,27 +542,27 @@ def test_same_id_different_content_conflicts_are_deterministic_across_api_and_mc
     mcp_conflict = _conversation(memory_id=mcp_id, text="mcp edited text")
 
     with _client(tmp_path) as client:
-        api_insert = client.post("/memory/insert", json=api_first)
-        api_conflict_response = client.post("/memory/insert", json=api_conflict)
+        api_insert = client.post("/memory/save", json=api_first)
+        api_conflict_response = client.post("/memory/save", json=api_conflict)
         headers = _initialize_mcp(client)
         mcp_insert = _call_tool(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": mcp_first},
         )
         mcp_conflict_response = _call_tool(
             client,
             headers,
             request_id=3,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": mcp_conflict},
         )
 
     assert api_insert.status_code == 200
     assert api_conflict_response.status_code == 400
-    assert "duplicate_conflict" in api_conflict_response.json()["detail"]
+    assert "duplicate_conflict" in api_conflict_response.json()["detail"]["error_message"]
     assert mcp_insert["status"] == "ok"
     assert mcp_conflict_response["status"] == "error"
     assert mcp_conflict_response["error_code"] == "duplicate_conflict"
@@ -573,7 +578,7 @@ def test_same_conversation_content_is_allowed_and_isolated_across_projects(
     with _auth_client(tmp_path, monkeypatch) as client:
         owner_headers = {"Authorization": "Bearer token-a"}
         api_insert = client.post(
-            "/memory/insert",
+            "/memory/save",
             json={**first, "project_id": "project-a"},
             headers=owner_headers,
         )
@@ -582,16 +587,16 @@ def test_same_conversation_content_is_allowed_and_isolated_across_projects(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": second, "project_id": "project-b"},
         )
         project_a_search = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": "brass mirror", "project_id": "project-a"},
             headers=owner_headers,
         )
         project_b_search = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": "brass mirror", "project_id": "project-b"},
             headers=owner_headers,
         )

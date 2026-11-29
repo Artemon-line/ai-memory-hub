@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from memory.api.server import create_app
 from memory.backend.metadata_store import SQLiteMetadataStore
 from memory.config import ensure_token_hash_secret, parse_config
+from tests.integration.operator_adapter import call_operator_adapter
 
 
 def _config(tmp_path: Path, *, auth: str = "none") -> dict[str, Any]:
@@ -104,6 +105,11 @@ def _call_tool(
     name: str,
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
+    operator_result = call_operator_adapter(
+        client, headers, name=name, arguments=arguments
+    )
+    if operator_result is not None:
+        return operator_result
     response = client.post(
         "/mcp/",
         json={
@@ -129,7 +135,7 @@ def test_api_inserted_facts_are_readable_through_mcp_same_owner_and_project(
 
     with _auth_client(tmp_path, monkeypatch) as client:
         insert = client.post(
-            "/memory/insert",
+            "/memory/save",
             json={**payload, "project_id": "fact-shared"},
             headers=headers,
         )
@@ -171,7 +177,7 @@ def test_mcp_fact_and_profile_concise_response_format_reduces_fact_payloads(
     with _auth_client(tmp_path, monkeypatch) as client:
         inserts = [
             client.post(
-                "/memory/insert",
+                "/memory/save",
                 json={**payload, "project_id": "fact-shared"},
                 headers={"Authorization": "Bearer token-a"},
             )
@@ -275,11 +281,11 @@ def test_mcp_inserted_facts_are_readable_through_api_same_owner_and_project(
             client,
             mcp_headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload, "project_id": "fact-shared"},
         )
         facts = client.post(
-            "/memory/facts/search",
+            "/operator/memory/facts/search",
             json={
                 "subject": "user",
                 "predicate": "owns_item",
@@ -288,7 +294,7 @@ def test_mcp_inserted_facts_are_readable_through_api_same_owner_and_project(
             headers=headers,
         )
         profile = client.post(
-            "/memory/profile/get",
+            "/operator/memory/profile/get",
             json={"subject": "user", "project_id": "fact-shared"},
             headers=headers,
         )
@@ -311,19 +317,19 @@ def test_cross_owner_fact_and_profile_queries_do_not_leak(
     owner_b_headers = {"Authorization": "Bearer token-b"}
 
     with _auth_client(tmp_path, monkeypatch) as client:
-        insert = client.post("/memory/insert", json=payload, headers=owner_a_headers)
+        insert = client.post("/memory/save", json=payload, headers=owner_a_headers)
         facts_a = client.post(
-            "/memory/facts/search",
+            "/operator/memory/facts/search",
             json={"subject": "user", "predicate": "owns_item"},
             headers=owner_a_headers,
         )
         facts_b = client.post(
-            "/memory/facts/search",
+            "/operator/memory/facts/search",
             json={"subject": "user", "predicate": "owns_item"},
             headers=owner_b_headers,
         )
         profile_b = client.post(
-            "/memory/profile/get", json={"subject": "user"}, headers=owner_b_headers
+            "/operator/memory/profile/get", json={"subject": "user"}, headers=owner_b_headers
         )
         mcp_b = _initialize_mcp(client, token="token-b")
         mcp_facts_b = _call_tool(
@@ -358,7 +364,7 @@ def test_auth_none_restart_cannot_read_owner_scoped_facts_through_api_or_mcp(
 
     with _auth_client(tmp_path, monkeypatch) as client:
         insert = client.post(
-            "/memory/insert",
+            "/memory/save",
             json=payload,
             headers={"Authorization": "Bearer token-a"},
         )
@@ -366,10 +372,10 @@ def test_auth_none_restart_cannot_read_owner_scoped_facts_through_api_or_mcp(
 
     with _client(tmp_path, auth="none") as client:
         api_facts = client.post(
-            "/memory/facts/search",
+            "/operator/memory/facts/search",
             json={"subject": "user", "predicate": "owns_item"},
         )
-        api_profile = client.post("/memory/profile/get", json={"subject": "user"})
+        api_profile = client.post("/operator/memory/profile/get", json={"subject": "user"})
         mcp_headers = _initialize_mcp(client)
         mcp_facts = _call_tool(
             client,
@@ -402,10 +408,10 @@ def test_supersession_through_mcp_is_visible_through_api(
     headers = {"Authorization": "Bearer token-a"}
 
     with _auth_client(tmp_path, monkeypatch) as client:
-        old_insert = client.post("/memory/insert", json=old_payload, headers=headers)
-        new_insert = client.post("/memory/insert", json=new_payload, headers=headers)
+        old_insert = client.post("/memory/save", json=old_payload, headers=headers)
+        new_insert = client.post("/memory/save", json=new_payload, headers=headers)
         before = client.post(
-            "/memory/facts/search",
+            "/operator/memory/facts/search",
             json={"subject": "user", "predicate": "owns_item", "include_superseded": True},
             headers=headers,
         )
@@ -420,12 +426,12 @@ def test_supersession_through_mcp_is_visible_through_api(
             arguments={"fact_id": old_fact["id"], "superseded_by": new_fact["id"]},
         )
         after = client.post(
-            "/memory/facts/search",
+            "/operator/memory/facts/search",
             json={"subject": "user", "predicate": "owns_item", "include_superseded": True},
             headers=headers,
         )
         active_profile = client.post(
-            "/memory/profile/get",
+            "/operator/memory/profile/get",
             json={"subject": "user", "predicate": "owns_item"},
             headers=headers,
         )

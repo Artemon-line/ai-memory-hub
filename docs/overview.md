@@ -775,17 +775,8 @@ clients; see [External OIDC and Keycloak](external_oidc.md).
 
 Core tools:
 
-- `memory_validate(conversation_json)`
-- `memory_insert(conversation_json)`
-- `memory_search(query, top_k=5, limit, cursor, result_mode="chunks", response_format="concise", source, date_from, date_to, tags, thread_id, handoff_only=false)`
-- `memory_retrieve(id, response_format="concise", project_id, memory_status)`
+- `memory_save(conversation_json, project_id=None)`
 - `memory_ask(question, top_k=5, max_context_tokens=None, result_mode="chunks", response_format="concise", source, date_from, date_to, tags, thread_id, handoff_only=false, project_id)`
-- `memory_fact_search(query=None, subject=None, predicate=None, include_superseded=False, response_format="concise", limit=None, source, date_from, date_to, confidence, status, source_quality, save_intent, save_intent_source, freshness_from, freshness_to, project_id)`
-- `memory_profile_get(subject="user", predicate, response_format="concise", limit=None, source, date_from, date_to, confidence, status, source_quality, save_intent, save_intent_source, freshness_from, freshness_to, project_id)`
-- `memory_fact_supersede(fact_id, superseded_by)`
-- `memory_project_list()`
-- `memory_project_default_get()`
-- `memory_project_get(project_id)`
 
 `memory_profile_get` returns `facts` plus a `summary` object. Its default
 concise projection keeps canonical direct-user and user-correction facts; use
@@ -1411,9 +1402,6 @@ interfaces:
   mcp: true
   api: true
 
-mcp:
-  tool_profile: advanced
-
 paths:
   data_dir: ./data
   logs_dir: ./logs
@@ -1425,13 +1413,9 @@ embedding_endpoint:
   max_batch_input_bytes: 1000000
 ```
 
-`mcp.tool_profile` defaults to `advanced`, which exposes every current MCP tool. Set it
-to `simple` to preview a two-tool surface containing only `memory_save` and
-`memory_ask`. The save operation is a first-class adapter over the existing ingestion
-internals and returns a bounded canonical receipt rather than creating another storage
-path. This setting filters MCP tool registration only; it
-does not disable HTTP endpoints or remove the specialized internal implementations
-used by ask. Invalid profile names fail configuration validation.
+The MCP surface is fixed at `memory_save` and `memory_ask`. The save operation reuses
+the ingestion internals and returns a bounded canonical receipt; ask continues to use
+the specialized internal retrieval implementations.
 
 `max_batch_size` and `max_batch_input_bytes` bound each HTTP embedding request
 by input count and serialized UTF-8 JSON input-array bytes. Ingestion processes

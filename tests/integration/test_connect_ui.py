@@ -518,7 +518,7 @@ def test_connect_routes_are_public_secret_free_and_use_configured_mcp_url(
     assert "findSignatureMatches" in source_signatures.text
     assert "ImportSourceDetector" in source_detector.text
     assert "detectImportSource" in source_suggestions.text
-    assert 'action="/memory/import"' not in import_page.text
+    assert 'action="/operator/memory/import"' not in import_page.text
     assert 'value="codex-rollout-jsonl"' in import_page.text
     assert 'value="manual"' in import_page.text
     assert "20 MB maximum file size" in import_page.text
@@ -628,7 +628,7 @@ def test_connect_import_accepts_bearer_token_with_write_scope(tmp_path, monkeypa
 
     page = client.get("/connect/import")
     imported = client.post(
-        "/memory/import",
+        "/operator/memory/import",
         headers={"Authorization": "Bearer write-token"},
         data={"parser": "manual"},
         files={
@@ -666,9 +666,9 @@ def test_connect_session_import_requires_csrf_and_preserves_owner_isolation(
         },
     }
 
-    missing_csrf = alice.post("/memory/import", **request)
+    missing_csrf = alice.post("/operator/memory/import", **request)
     alice_import = alice.post(
-        "/memory/import",
+        "/operator/memory/import",
         headers={"X-Ai-Memory-Hub-CSRF": str(csrf)},
         **request,
     )
@@ -680,7 +680,7 @@ def test_connect_session_import_requires_csrf_and_preserves_owner_isolation(
     bob_callback = bob.get(f"/auth/google/callback?code=fake-code&state={bob_state}")
     bob_csrf = bob.cookies.get("amh_csrf")
     bob_import = bob.post(
-        "/memory/import",
+        "/operator/memory/import",
         headers={"X-Ai-Memory-Hub-CSRF": str(bob_csrf)},
         data={"parser": "manual"},
         files={
@@ -912,7 +912,7 @@ def test_google_callback_creates_session_and_hub_token_for_memory_access(
         ).fetchone()
 
     insert = client.post(
-        "/memory/insert",
+        "/memory/save",
         headers={"Authorization": f"Bearer {token}"},
         json={
             "id": "82ceee02-0201-4d1f-9540-64709567f746",
@@ -922,7 +922,7 @@ def test_google_callback_creates_session_and_hub_token_for_memory_access(
         },
     )
     search = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         headers={"Authorization": f"Bearer {token}"},
         json={"query": "blue cedar"},
     )
@@ -1003,7 +1003,7 @@ def test_oauth_authorization_code_flow_issues_mcp_bearer_token(tmp_path, monkeyp
     )
     access_token = token.json()["access_token"]
     search = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         headers={"Authorization": f"Bearer {access_token}"},
         json={"query": "anything"},
     )
@@ -1076,7 +1076,7 @@ def test_oauth_root_aliases_support_codex_no_discovery_fallback(tmp_path, monkey
     )
     access_token = token.json()["access_token"]
     search = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         headers={"Authorization": f"Bearer {access_token}"},
         json={"query": "anything"},
     )
@@ -1395,7 +1395,7 @@ def test_oauth_refresh_token_rotates_and_reuse_revokes_family(tmp_path, monkeypa
         },
     )
     revoked_access = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         headers={"Authorization": f"Bearer {rotated['access_token']}"},
         json={"query": "anything"},
     )
@@ -1436,7 +1436,7 @@ def test_concurrent_oauth_refresh_reuse_revokes_winning_credentials(tmp_path, mo
     assert sorted(response.status_code for response in responses) == [200, 400]
     winner = next(response.json() for response in responses if response.status_code == 200)
     access = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         headers={"Authorization": f"Bearer {winner['access_token']}"},
         json={"query": "anything"},
     )
@@ -1494,7 +1494,7 @@ def test_oauth_revoke_refresh_token_revokes_family_and_access_token(tmp_path, mo
         },
     )
     access = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         headers={"Authorization": f"Bearer {access_token}"},
         json={"query": "anything"},
     )
@@ -1524,7 +1524,7 @@ def test_oauth_revoke_access_token_revokes_hub_token(tmp_path, monkeypatch) -> N
         },
     )
     access = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         headers={"Authorization": f"Bearer {access_token}"},
         json={"query": "anything"},
     )
@@ -1969,7 +1969,7 @@ def test_reauth_with_different_google_account_isolates_memory(tmp_path, monkeypa
     client = _client(tmp_path, monkeypatch)
     owner_a_token = _mcp_oauth_token(client, state="owner-a")
     insert = client.post(
-        "/memory/insert",
+        "/memory/save",
         headers={"Authorization": f"Bearer {owner_a_token}"},
         json={
             "id": "dc8508da-8875-47bd-a693-42f9f9a5620c",
@@ -1983,7 +1983,7 @@ def test_reauth_with_different_google_account_isolates_memory(tmp_path, monkeypa
     client.app.state.google_oauth_exchange = _google_exchange_b
     owner_b_token = _mcp_oauth_token(client, state="owner-b")
     owner_b_search = client.post(
-        "/memory/search",
+        "/operator/memory/search",
         headers={"Authorization": f"Bearer {owner_b_token}"},
         json={"query": "silver pine"},
     )

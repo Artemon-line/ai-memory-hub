@@ -179,19 +179,9 @@ Implemented storage safety:
 
 HTTP API:
 
-- `POST /memory/insert`
-- `POST /memory/import`
-- `POST /memory/search`
-- `POST /memory/retrieve`
+- `POST /memory/save`
 - `POST /memory/ask`
-- `POST /memory/facts/search`
-- `POST /memory/profile/get`
-- `POST /memory/facts/supersede`
-- `POST /memory/pending/approve`
-- `POST /memory/pending/reject`
-- `GET /memory/projects`
-- `GET /memory/projects/default`
-- `GET /memory/projects/{project_id}`
+- Operator-only import, review, and project administration under `/operator/memory/*`
 - `GET /health`
 - `GET /ready`
 - `GET /observability`
@@ -202,35 +192,10 @@ HTTP API:
 
 MCP tools:
 
-- `memory_validate`
-- `memory_insert`
-- `memory_search`
-- `memory_retrieve`
+- `memory_save`
 - `memory_ask`
-- `memory_fact_search`
-- `memory_profile_get`
-- `memory_lookup`
-- `memory_fact_supersede`
-- `memory_pending_approve`
-- `memory_pending_reject`
-- `memory_project_list`
-- `memory_project_default_get`
-- `memory_project_get`
 
-MCP resources:
-
-- `memory://conversation/example`
-- `memory://conversation/{id}`
-- `memory://search/{query}`
-- `memory://timeline/{day}`
-- `memory://health`
-
-MCP prompts:
-
-- `save_conversation`
-- `search_memory`
-- `ask_memory`
-- `summarize_conversation`
+MCP resources and prompts are intentionally not registered.
 
 MCP tool responses use a stable envelope with `status`, `id`, `results`, `cursor`, `error_code`, and `error_message`, plus tool-specific fields.
 
@@ -415,15 +380,11 @@ interfaces:
   mcp: true
   api: true
 
-mcp:
-  tool_profile: advanced
 ```
 
 See `project_status.md` for the current implementation classification and
 `plans.md` for the issue-backed planning policy.
 
-The `advanced` MCP tool profile is the default and preserves the complete current tool
-surface. The opt-in `simple` preview registers only `memory_save` and `memory_ask`.
-`memory_save` is a first-class adapter over the existing ingestion internals and returns
-a bounded canonical save receipt, so it does not create a second storage path. The
-profile does not delete internal search, retrieval, fact, or profile capabilities.
+The MCP surface is fixed at `memory_save` and `memory_ask`. Internal search,
+retrieval, fact, and profile capabilities remain implementation details used by ask
+and operator workflows.

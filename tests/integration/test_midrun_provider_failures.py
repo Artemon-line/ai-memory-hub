@@ -14,6 +14,7 @@ from memory.api.server import create_app
 from memory.backend.metadata_store import SQLiteMetadataStore
 from memory.ingestion import mvp_ingestion
 from memory.ingestion.mvp_ingestion_agent import MVPIngestionAgent
+from tests.integration.operator_adapter import call_operator_adapter
 
 
 class FailingInsertVectorStore:
@@ -120,6 +121,11 @@ def _call_tool(
     name: str,
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
+    operator_result = call_operator_adapter(
+        client, headers, name=name, arguments=arguments
+    )
+    if operator_result is not None:
+        return operator_result
     response = client.post(
         "/mcp/",
         json={
@@ -203,12 +209,12 @@ def test_api_insert_vector_outage_returns_redacted_503_without_runtime_fallback(
     conversation = _conversation(text="midrun api insert outage")
 
     with client:
-        response = client.post("/memory/insert", json=conversation)
+        response = client.post("/memory/save", json=conversation)
         _assert_fake_vector_health(client)
 
     assert response.status_code == 503, response.text
     detail = response.json()["detail"]
-    assert detail["error_code"] == "insert_failed"
+    assert detail["error_code"] == "save_failed"
     assert "password=***" in detail["error_message"]
     assert "vector-secret" not in json.dumps(response.json())
     assert vector_store.insert_calls == 1
@@ -231,13 +237,13 @@ def test_mcp_insert_vector_outage_returns_redacted_envelope_without_runtime_fall
                 client,
                 headers,
                 request_id=2,
-                name="memory_insert",
+                name="memory_save",
                 arguments={"conversation_json": conversation},
             )
         _assert_fake_vector_health(client)
 
     assert result["status"] == "error"
-    assert result["error_code"] == "insert_failed"
+    assert result["error_code"] == "save_failed"
     assert "password=***" in result["error_message"]
     assert "vector-secret" not in json.dumps(result)
     assert vector_store.insert_calls == 1
@@ -248,8 +254,8 @@ def test_mcp_insert_vector_outage_returns_redacted_envelope_without_runtime_fall
         for record in caplog.records
         if getattr(record, "event", "") == "mcp_tool_failed"
     )
-    assert log_record.operation == "memory_insert"
-    assert log_record.error_code == "insert_failed"
+    assert log_record.operation == "memory_save"
+    assert log_record.error_code == "save_failed"
     assert log_record.exc_info is not None
     assert "vector-secret" not in caplog.text
 
@@ -262,8 +268,8 @@ def test_api_search_vector_outage_returns_redacted_503_without_runtime_fallback(
     conversation = _conversation(text="midrun api search outage")
 
     with client:
-        insert = client.post("/memory/insert", json=conversation)
-        response = client.post("/memory/search", json={"query": "midrun", "top_k": 5})
+        insert = client.post("/memory/save", json=conversation)
+        response = client.post("/operator/memory/search", json={"query": "midrun", "top_k": 5})
         _assert_fake_vector_health(client)
 
     assert insert.status_code == 200, insert.text
@@ -284,7 +290,7 @@ def test_mcp_search_vector_outage_returns_redacted_envelope_without_runtime_fall
 
     with client:
         headers = _initialize_mcp(client)
-        insert = client.post("/memory/insert", json=conversation)
+        insert = client.post("/memory/save", json=conversation)
         result = _call_tool(
             client,
             headers,

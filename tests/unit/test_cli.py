@@ -33,7 +33,9 @@ def test_tokenizer_check_json_uses_config_encoding(tmp_path, monkeypatch, capsys
     assert json.loads(capsys.readouterr().out)["encoding"] == "test_encoding"
 
 
-def test_tokenizer_check_encoding_override(capsys, monkeypatch) -> None:
+def test_tokenizer_check_encoding_override(tmp_path, capsys, monkeypatch) -> None:
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text("{}\n", encoding="utf-8")
     monkeypatch.setattr(
         cli,
         "tokenizer_diagnostics",
@@ -46,7 +48,9 @@ def test_tokenizer_check_encoding_override(capsys, monkeypatch) -> None:
         },
     )
 
-    exit_code = cli.main(["tokenizer-check", "--encoding", "override"])
+    exit_code = cli.main(
+        ["tokenizer-check", "--config", str(config_path), "--encoding", "override"]
+    )
 
     output = capsys.readouterr().out
     assert exit_code == 0

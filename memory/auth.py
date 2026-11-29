@@ -180,7 +180,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         if (
             self._config.api.auth != "oauth_resource_server"
             or request.method != "POST"
-            or request.url.path != "/memory/import"
+            or request.url.path != "/operator/memory/import"
         ):
             return None
         session_id = request.cookies.get(self._config.api.connect.session_cookie_name)
@@ -286,15 +286,14 @@ def required_scopes_for_request(request: Request) -> set[str]:
     if path == "/mcp" or path.startswith("/mcp/"):
         return {READ_SCOPE}
     if path in {
-        "/memory/import",
-        "/memory/insert",
         "/memory/save",
-        "/memory/facts/supersede",
-        "/memory/pending/approve",
-        "/memory/pending/reject",
+        "/operator/memory/import",
+        "/operator/memory/facts/supersede",
+        "/operator/memory/pending/approve",
+        "/operator/memory/pending/reject",
     }:
         return {WRITE_SCOPE}
-    if path.startswith("/memory/"):
+    if path.startswith("/memory/") or path.startswith("/operator/memory/"):
         return {READ_SCOPE}
     return set()
 

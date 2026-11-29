@@ -60,11 +60,11 @@ def test_salted_codex_rollout_round_trips_through_hub(tmp_path: Path) -> None:
             }
         )
     ) as client:
-        inserted = client.post("/memory/insert", json=payload)
+        inserted = client.post("/memory/save", json=payload)
         assert inserted.status_code == 200, inserted.text
         memory_id = inserted.json()["id"]
 
-        retrieved = client.post("/memory/retrieve", json={"id": memory_id})
+        retrieved = client.post("/operator/memory/retrieve", json={"id": memory_id})
         assert retrieved.status_code == 200, retrieved.text
         memory = retrieved.json()["memory"]
         assert len(memory["messages"]) == 15

@@ -12,6 +12,7 @@ from memory.api.server import create_app
 from memory.backend.metadata_store import SQLiteMetadataStore
 from memory.config import ensure_token_hash_secret, parse_config
 from memory.ingestion.validate import SCHEMA_PATH
+from tests.integration.operator_adapter import call_operator_adapter
 
 
 def _config(
@@ -138,6 +139,11 @@ def _call_tool(
     name: str,
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
+    operator_result = call_operator_adapter(
+        client, headers, name=name, arguments=arguments
+    )
+    if operator_result is not None:
+        return operator_result
     response = client.post(
         "/mcp/",
         json={
@@ -160,12 +166,12 @@ def test_api_insert_ignores_client_supplied_owner_id_and_stamps_authenticated_ow
 
     with _auth_client(tmp_path, monkeypatch) as client:
         insert = client.post(
-            "/memory/insert",
+            "/memory/save",
             json=payload,
             headers={"Authorization": "Bearer token-a"},
         )
         retrieve = client.post(
-            "/memory/retrieve",
+            "/operator/memory/retrieve",
             json={"id": payload["id"]},
             headers={"Authorization": "Bearer token-a"},
         )
@@ -187,7 +193,7 @@ def test_mcp_insert_ignores_client_supplied_owner_id_and_stamps_authenticated_ow
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
         retrieve = _call_tool(
@@ -210,12 +216,12 @@ def test_api_and_mcp_reject_invalid_project_id_formats(
 
     with _auth_client(tmp_path, monkeypatch) as client:
         api_search = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": "anything", "project_id": bad_project_id},
             headers={"Authorization": "Bearer token-a"},
         )
         api_retrieve = client.post(
-            "/memory/retrieve",
+            "/operator/memory/retrieve",
             json={"id": str(uuid4()), "project_id": bad_project_id},
             headers={"Authorization": "Bearer token-a"},
         )
@@ -259,7 +265,7 @@ def test_api_and_mcp_reject_invalid_project_id_formats(
 def test_api_and_mcp_reject_unknown_result_modes(tmp_path: Path) -> None:
     with _client(tmp_path) as client:
         api_search = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": "payload-secret-query", "result_mode": "unknown"},
         )
         api_ask = client.post(
@@ -356,7 +362,7 @@ def test_mcp_rejects_unknown_response_format_values(tmp_path: Path) -> None:
 
 def test_api_and_mcp_reject_extreme_numeric_request_values(tmp_path: Path) -> None:
     with _client(tmp_path) as client:
-        api_search = client.post("/memory/search", json={"query": "x", "top_k": 101})
+        api_search = client.post("/operator/memory/search", json={"query": "x", "top_k": 101})
         api_ask_top_k = client.post(
             "/memory/ask",
             json={"question": "x?", "top_k": 101},
@@ -366,60 +372,25 @@ def test_api_and_mcp_reject_extreme_numeric_request_values(tmp_path: Path) -> No
             json={"question": "x?", "max_context_tokens": 0},
         )
         headers = _initialize_mcp(client)
-        mcp_search_top_k = _call_tool(
-            client,
-            headers,
-            request_id=2,
-            name="memory_search",
-            arguments={"query": "x", "top_k": 101},
-        )
-        mcp_search_limit = _call_tool(
-            client,
-            headers,
-            request_id=3,
-            name="memory_search",
-            arguments={"query": "x", "limit": 101},
-        )
         mcp_ask_top_k = _call_tool(
             client,
             headers,
-            request_id=4,
+            request_id=2,
             name="memory_ask",
             arguments={"question": "x?", "top_k": 101},
         )
         mcp_ask_context = _call_tool(
             client,
             headers,
-            request_id=5,
+            request_id=3,
             name="memory_ask",
             arguments={"question": "x?", "max_context_tokens": 0},
-        )
-        mcp_fact_limit = _call_tool(
-            client,
-            headers,
-            request_id=6,
-            name="memory_fact_search",
-            arguments={"limit": 101},
-        )
-        mcp_profile_limit = _call_tool(
-            client,
-            headers,
-            request_id=7,
-            name="memory_profile_get",
-            arguments={"limit": 0},
         )
 
     assert api_search.status_code == 422
     assert api_ask_top_k.status_code == 422
     assert api_ask_context.status_code == 422
-    for payload in (
-        mcp_search_top_k,
-        mcp_search_limit,
-        mcp_ask_top_k,
-        mcp_ask_context,
-        mcp_fact_limit,
-        mcp_profile_limit,
-    ):
+    for payload in (mcp_ask_top_k, mcp_ask_context):
         assert payload["status"] == "error"
         assert payload["error_code"] == "invalid_input"
 
@@ -472,9 +443,9 @@ def test_api_and_mcp_preserve_date_tag_thread_and_source_filters(tmp_path: Path)
 
     with _client(tmp_path) as client:
         for payload in (target, wrong_source, wrong_tag, wrong_thread, wrong_date):
-            insert = client.post("/memory/insert", json=payload)
+            insert = client.post("/memory/save", json=payload)
             assert insert.status_code == 200, insert.text
-        api_search = client.post("/memory/search", json=filter_payload)
+        api_search = client.post("/operator/memory/search", json=filter_payload)
         headers = _initialize_mcp(client)
         mcp_search = _call_tool(
             client,
@@ -501,14 +472,14 @@ def test_api_and_mcp_validation_errors_do_not_echo_sensitive_payload_text(
     }
 
     with _client(tmp_path) as client:
-        api_insert = client.post("/memory/insert", json=invalid_payload)
+        api_insert = client.post("/memory/save", json=invalid_payload)
         api_save = client.post("/memory/save", json=invalid_payload)
         headers = _initialize_mcp(client)
         mcp_insert = _call_tool(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": invalid_payload},
         )
         mcp_save = _call_tool(
@@ -534,7 +505,7 @@ def test_api_and_mcp_use_configured_conversation_schema(tmp_path: Path) -> None:
     payload = _conversation(text="Custom schema runtime phrase.")
 
     with _custom_schema_client(tmp_path) as client:
-        api_insert = client.post("/memory/insert", json=payload)
+        api_insert = client.post("/memory/save", json=payload)
         headers = _initialize_mcp(client)
         mcp_validate = _call_tool(
             client,
@@ -547,7 +518,7 @@ def test_api_and_mcp_use_configured_conversation_schema(tmp_path: Path) -> None:
             client,
             headers,
             request_id=3,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
 
@@ -564,13 +535,13 @@ def test_api_and_mcp_insert_remain_permissive_by_default(tmp_path: Path) -> None
     mcp_payload = _conversation(text="Default permissive MCP insert phrase.")
 
     with _client(tmp_path) as client:
-        api_insert = client.post("/memory/insert", json=api_payload)
+        api_insert = client.post("/memory/save", json=api_payload)
         headers = _initialize_mcp(client)
         mcp_insert = _call_tool(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": mcp_payload},
         )
 
@@ -583,7 +554,7 @@ def test_api_and_mcp_require_save_intent_when_policy_is_strict(tmp_path: Path) -
 
     with _strict_save_intent_client(tmp_path) as client:
         api_insert = client.post(
-            "/memory/insert",
+            "/memory/save",
             json=_conversation(text=secret_text),
         )
         headers = _initialize_mcp(client)
@@ -591,10 +562,10 @@ def test_api_and_mcp_require_save_intent_when_policy_is_strict(tmp_path: Path) -
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": _conversation(text=secret_text)},
         )
-        api_search = client.post("/memory/search", json={"query": secret_text})
+        api_search = client.post("/operator/memory/search", json={"query": secret_text})
 
     assert api_insert.status_code == 400
     assert api_insert.json()["detail"]["error_code"] == "save_intent_required"
@@ -636,7 +607,7 @@ def test_api_and_mcp_accept_known_save_intents_when_policy_is_strict(
         headers = _initialize_mcp(client)
         for index, save_intent in enumerate(allowed):
             api_insert = client.post(
-                "/memory/insert",
+                "/memory/save",
                 json=_conversation(
                     text=f"API strict save intent {save_intent}",
                     save_intent=save_intent,
@@ -646,7 +617,7 @@ def test_api_and_mcp_accept_known_save_intents_when_policy_is_strict(
                 client,
                 headers,
                 request_id=index + 2,
-                name="memory_insert",
+                name="memory_save",
                 arguments={
                     "conversation_json": _conversation(
                         text=f"MCP strict save intent {save_intent}",
@@ -661,7 +632,7 @@ def test_api_and_mcp_accept_known_save_intents_when_policy_is_strict(
 def test_api_and_mcp_reject_unknown_save_intent_values(tmp_path: Path) -> None:
     with _strict_save_intent_client(tmp_path) as client:
         api_insert = client.post(
-            "/memory/insert",
+            "/memory/save",
             json=_conversation(
                 text="Unknown save intent API phrase.",
                 save_intent="agent_felt_like_it",
@@ -672,7 +643,7 @@ def test_api_and_mcp_reject_unknown_save_intent_values(tmp_path: Path) -> None:
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={
                 "conversation_json": _conversation(
                     text="Unknown save intent MCP phrase.",
@@ -715,7 +686,7 @@ def test_mcp_handoff_preserves_normal_save_intent_policy(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
 
@@ -729,21 +700,21 @@ def test_review_pending_api_insert_is_hidden_until_approved(tmp_path: Path) -> N
     payload = _conversation(text=f"I own a {phrase}.")
 
     with _review_pending_client(tmp_path) as client:
-        insert = client.post("/memory/insert", json=payload)
+        insert = client.post("/memory/save", json=payload)
         assert insert.status_code == 200, insert.text
         memory_id = insert.json()["id"]
         assert insert.json()["status"] == "pending_review"
 
-        retrieve = client.post("/memory/retrieve", json={"id": memory_id})
-        search = client.post("/memory/search", json={"query": phrase})
+        retrieve = client.post("/operator/memory/retrieve", json={"id": memory_id})
+        search = client.post("/operator/memory/search", json={"query": phrase})
         ask = client.post("/memory/ask", json={"question": f"What do I own about {phrase}?"})
-        facts = client.post("/memory/facts/search", json={"predicate": "owns_item"})
-        profile = client.post("/memory/profile/get", json={"subject": "user"})
+        facts = client.post("/operator/memory/facts/search", json={"predicate": "owns_item"})
+        profile = client.post("/operator/memory/profile/get", json={"subject": "user"})
 
-        approve = client.post("/memory/pending/approve", json={"id": memory_id})
-        approved_search = client.post("/memory/search", json={"query": phrase})
-        approved_facts = client.post("/memory/facts/search", json={"predicate": "owns_item"})
-        approved_profile = client.post("/memory/profile/get", json={"subject": "user"})
+        approve = client.post("/operator/memory/pending/approve", json={"id": memory_id})
+        approved_search = client.post("/operator/memory/search", json={"query": phrase})
+        approved_facts = client.post("/operator/memory/facts/search", json={"predicate": "owns_item"})
+        approved_profile = client.post("/operator/memory/profile/get", json={"subject": "user"})
 
     assert retrieve.status_code == 404
     assert search.json()["results"] == []
@@ -783,26 +754,26 @@ def test_sensitive_content_api_insert_is_quarantined_and_hidden(tmp_path: Path) 
     payload = _conversation(text=f"I own a {phrase}. API_KEY={secret}")
 
     with TestClient(create_app(config=config)) as client:
-        insert = client.post("/memory/insert", json=payload)
+        insert = client.post("/memory/save", json=payload)
         memory_id = insert.json()["id"]
-        retrieve = client.post("/memory/retrieve", json={"id": memory_id})
-        search = client.post("/memory/search", json={"query": phrase})
+        retrieve = client.post("/operator/memory/retrieve", json={"id": memory_id})
+        search = client.post("/operator/memory/search", json={"query": phrase})
         ask = client.post("/memory/ask", json={"question": f"What do I own about {phrase}?"})
-        facts = client.post("/memory/facts/search", json={"subject": "user"})
-        profile = client.post("/memory/profile/get", json={"subject": "user"})
+        facts = client.post("/operator/memory/facts/search", json={"subject": "user"})
+        profile = client.post("/operator/memory/profile/get", json={"subject": "user"})
         quarantined_retrieve = client.post(
-            "/memory/retrieve",
+            "/operator/memory/retrieve",
             json={"id": memory_id, "memory_status": "quarantined"},
         )
         quarantined_search = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": phrase, "memory_status": "quarantined"},
         )
 
     assert insert.status_code == 200, insert.text
     assert insert.json()["status"] == "quarantined"
-    assert insert.json()["memory_status"] == "quarantined"
-    assert "secret.openai_api_key" in insert.json()["quarantine_reason_codes"]
+    assert insert.json()["outcome"] == "quarantined"
+    assert insert.json()["review_state"] == "quarantined"
     assert secret not in insert.text
     assert retrieve.status_code == 404
     assert search.json()["results"] == []
@@ -831,7 +802,7 @@ def test_review_pending_mcp_insert_can_be_rejected(tmp_path: Path) -> None:
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
         memory_id = insert["id"]
@@ -858,7 +829,8 @@ def test_review_pending_mcp_insert_can_be_rejected(tmp_path: Path) -> None:
         )
 
     assert insert["status"] == "pending_review"
-    assert insert["memory_status"] == "pending_review"
+    assert insert["outcome"] == "pending_review"
+    assert insert["review_state"] == "pending_review"
     assert reject["status"] == "ok"
     assert reject["memory_status"] == "rejected"
     assert search["results"] == []
@@ -877,7 +849,7 @@ def test_sensitive_content_mcp_insert_is_quarantined_and_rejectable(tmp_path: Pa
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": payload},
         )
         memory_id = insert["id"]
@@ -904,8 +876,8 @@ def test_sensitive_content_mcp_insert_is_quarantined_and_rejectable(tmp_path: Pa
         )
 
     assert insert["status"] == "quarantined"
-    assert insert["memory_status"] == "quarantined"
-    assert "secret.openai_api_key" in insert["quarantine_reason_codes"]
+    assert insert["outcome"] == "quarantined"
+    assert insert["review_state"] == "quarantined"
     assert secret not in json.dumps(insert)
     assert default_search["results"] == []
     assert quarantined_retrieve["status"] == "ok"
@@ -921,37 +893,37 @@ def test_review_pending_api_read_filters_expose_pending_and_rejected(tmp_path: P
 
     with _review_pending_client(tmp_path) as client:
         pending_insert = client.post(
-            "/memory/insert", json=_conversation(text=f"I own an {pending_phrase}.")
+            "/memory/save", json=_conversation(text=f"I own an {pending_phrase}.")
         )
         rejected_insert = client.post(
-            "/memory/insert", json=_conversation(text=f"I own an {rejected_phrase}.")
+            "/memory/save", json=_conversation(text=f"I own an {rejected_phrase}.")
         )
         assert pending_insert.status_code == 200, pending_insert.text
         assert rejected_insert.status_code == 200, rejected_insert.text
         pending_id = pending_insert.json()["id"]
         rejected_id = rejected_insert.json()["id"]
-        reject = client.post("/memory/pending/reject", json={"id": rejected_id})
+        reject = client.post("/operator/memory/pending/reject", json={"id": rejected_id})
         assert reject.status_code == 200, reject.text
 
-        default_search = client.post("/memory/search", json={"query": "status filter phrase"})
+        default_search = client.post("/operator/memory/search", json={"query": "status filter phrase"})
         pending_search = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": pending_phrase, "memory_status": "pending_review"},
         )
         rejected_search = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": rejected_phrase, "memory_status": "rejected"},
         )
         all_search = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": "status filter phrase", "memory_status": "all", "top_k": 5},
         )
         pending_retrieve = client.post(
-            "/memory/retrieve",
+            "/operator/memory/retrieve",
             json={"id": pending_id, "memory_status": "pending_review"},
         )
         rejected_retrieve = client.post(
-            "/memory/retrieve",
+            "/operator/memory/retrieve",
             json={"id": rejected_id, "memory_status": "rejected"},
         )
 
@@ -976,7 +948,7 @@ def test_review_pending_mcp_read_filters_expose_pending_for_ask_and_retrieve(
             client,
             headers,
             request_id=2,
-            name="memory_insert",
+            name="memory_save",
             arguments={"conversation_json": _conversation(text=f"I own a {phrase}.")},
         )
         memory_id = insert["id"]

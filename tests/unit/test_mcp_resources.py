@@ -20,7 +20,7 @@ def _mcp_client() -> TestClient:
     return TestClient(app)
 
 
-def test_mcp_resources_list_and_read_conversation_resource() -> None:
+def test_mcp_resources_are_not_advertised() -> None:
     with _mcp_client() as client:
         headers = initialize_mcp_session(client)
         list_response = client.post(
@@ -33,35 +33,10 @@ def test_mcp_resources_list_and_read_conversation_resource() -> None:
         assert isinstance(list_result, dict)
         resources = list_result.get("resources")
         assert isinstance(resources, list)
-        uris = {resource.get("uri") for resource in resources if isinstance(resource, dict)}
-        assert "memory://conversation/example" in uris
-
-        read_response = client.post(
-            "/mcp/",
-            json={
-                "jsonrpc": "2.0",
-                "id": 3,
-                "method": "resources/read",
-                "params": {"uri": "memory://conversation/example"},
-            },
-            headers=headers,
-        )
-        assert read_response.status_code == 200
-        read_result = _event_data_json(read_response.text)["result"]
-        assert isinstance(read_result, dict)
-        contents = read_result.get("contents")
-        assert isinstance(contents, list)
-        assert contents
-        payload = json.loads(contents[0]["text"])
-        assert payload["status"] == "ok"
-        assert payload["metadata"]["id"] == "example"
-        assert payload["metadata"]["source"] == "example"
-        assert "timestamp" in payload["metadata"]
-        assert "tags" in payload["metadata"]
-        assert "updated_at" in payload["metadata"]
+        assert resources == []
 
 
-def test_mcp_resource_templates_list_non_empty() -> None:
+def test_mcp_resource_templates_are_not_advertised() -> None:
     with _mcp_client() as client:
         headers = initialize_mcp_session(client)
         templates_response = client.post(
@@ -79,9 +54,4 @@ def test_mcp_resource_templates_list_non_empty() -> None:
         assert isinstance(result, dict)
         templates = result.get("resourceTemplates")
         assert isinstance(templates, list)
-        template_uris = {
-            template.get("uriTemplate") for template in templates if isinstance(template, dict)
-        }
-        assert "memory://conversation/{id}" in template_uris
-        assert "memory://search/{query}" in template_uris
-        assert "memory://timeline/{day}" in template_uris
+        assert templates == []

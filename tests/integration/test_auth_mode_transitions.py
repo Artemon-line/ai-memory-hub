@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from memory.api.server import create_app
 from memory.backend.metadata_store import SQLiteMetadataStore, _default_project_id
 from memory.config import ensure_token_hash_secret, parse_config
+from tests.integration.operator_adapter import call_operator_adapter
 
 
 def _base_config(tmp_path: Path, *, auth: str = "none") -> dict[str, Any]:
@@ -112,6 +113,11 @@ def _call_tool(
     name: str,
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
+    operator_result = call_operator_adapter(
+        client, headers, name=name, arguments=arguments
+    )
+    if operator_result is not None:
+        return operator_result
     response = client.post(
         "/mcp/",
         json={
@@ -166,15 +172,15 @@ def test_bearer_owner_default_data_is_not_readable_after_restart_with_auth_none(
 
     with _client(_base_config(tmp_path, auth="bearer_token")) as client:
         insert = client.post(
-            "/memory/insert",
+            "/memory/save",
             json=payload,
             headers={"Authorization": "Bearer token-a"},
         )
         assert insert.status_code == 200, insert.text
 
     with _client(_base_config(tmp_path, auth="none")) as client:
-        search = client.post("/memory/search", json={"query": "owner amber"})
-        retrieve = client.post("/memory/retrieve", json={"id": payload["id"]})
+        search = client.post("/operator/memory/search", json={"query": "owner amber"})
+        retrieve = client.post("/operator/memory/retrieve", json={"id": payload["id"]})
         ask = client.post("/memory/ask", json={"question": "What is my favorite launch phrase?"})
 
     assert search.status_code == 200
@@ -194,7 +200,7 @@ def test_bearer_owner_default_data_is_not_readable_through_mcp_after_auth_none_r
 
     with _client(_base_config(tmp_path, auth="bearer_token")) as client:
         insert = client.post(
-            "/memory/insert",
+            "/memory/save",
             json=payload,
             headers={"Authorization": "Bearer token-a"},
         )
@@ -239,11 +245,11 @@ def test_auth_none_rejects_explicit_authenticated_owner_default_project(
 
     with _client(_base_config(tmp_path, auth="none")) as client:
         search = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": "anything", "project_id": owner_default_project},
         )
         retrieve = client.post(
-            "/memory/retrieve",
+            "/operator/memory/retrieve",
             json={"id": str(uuid4()), "project_id": owner_default_project},
         )
 
@@ -258,11 +264,11 @@ def test_oauth_owner_data_is_not_readable_after_restart_with_auth_none(
     oauth_headers = {"Authorization": f"Bearer {_oauth_token(sub='owner-a')}"}
 
     with _client(_base_config(tmp_path, auth="oauth_resource_server")) as client:
-        insert = client.post("/memory/insert", json=payload, headers=oauth_headers)
+        insert = client.post("/memory/save", json=payload, headers=oauth_headers)
         assert insert.status_code == 200, insert.text
 
     with _client(_base_config(tmp_path, auth="none")) as client:
-        search = client.post("/memory/search", json={"query": "copper iris"})
+        search = client.post("/operator/memory/search", json={"query": "copper iris"})
         headers = _initialize_mcp(client)
         mcp_search = _call_tool(
             client,
@@ -300,16 +306,16 @@ def test_authenticated_shared_project_data_is_not_readable_after_auth_none_resta
 
     with _client(_base_config(tmp_path, auth="bearer_token")) as client:
         insert = client.post(
-            "/memory/insert",
+            "/memory/save",
             json=payload,
             headers={"Authorization": "Bearer token-a"},
         )
         assert insert.status_code == 200, insert.text
 
     with _client(_base_config(tmp_path, auth="none")) as client:
-        search = client.post("/memory/search", json={"query": "sealed brass"})
+        search = client.post("/operator/memory/search", json={"query": "sealed brass"})
         explicit_project = client.post(
-            "/memory/search",
+            "/operator/memory/search",
             json={"query": "sealed brass", "project_id": "shared-transition"},
         )
 
@@ -324,12 +330,12 @@ def test_unauthenticated_local_default_data_remains_readable_after_auth_none_res
     payload = _conversation(text="The local default restart phrase is plain jade.")
 
     with _client(_base_config(tmp_path, auth="none")) as client:
-        insert = client.post("/memory/insert", json=payload)
+        insert = client.post("/memory/save", json=payload)
         assert insert.status_code == 200, insert.text
 
     with _client(_base_config(tmp_path, auth="none")) as client:
-        search = client.post("/memory/search", json={"query": "plain jade"})
-        retrieve = client.post("/memory/retrieve", json={"id": payload["id"]})
+        search = client.post("/operator/memory/search", json={"query": "plain jade"})
+        retrieve = client.post("/operator/memory/retrieve", json={"id": payload["id"]})
         headers = _initialize_mcp(client)
         mcp_search = _call_tool(
             client,
@@ -355,7 +361,7 @@ def test_bearer_owner_facts_are_not_readable_after_restart_with_auth_none(
 
     with _client(_base_config(tmp_path, auth="bearer_token")) as client:
         insert = client.post(
-            "/memory/insert",
+            "/memory/save",
             json=payload,
             headers={"Authorization": "Bearer token-a"},
         )
@@ -363,10 +369,10 @@ def test_bearer_owner_facts_are_not_readable_after_restart_with_auth_none(
 
     with _client(_base_config(tmp_path, auth="none")) as client:
         facts = client.post(
-            "/memory/facts/search",
+            "/operator/memory/facts/search",
             json={"subject": "user", "predicate": "owns_item"},
         )
-        profile = client.post("/memory/profile/get", json={"subject": "user"})
+        profile = client.post("/operator/memory/profile/get", json={"subject": "user"})
         ask = client.post("/memory/ask", json={"question": "What camera do I own?"})
 
     assert facts.status_code == 200

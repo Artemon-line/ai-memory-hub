@@ -352,73 +352,44 @@ def test_mcp_client_profile_smoke_with_ollama_embeddings(
     with _mcp_client(tmp_path / profile["name"]) as client:
         headers = _initialize(client, profile)
 
-        validate = _call_tool(
+        saved = _call_tool(
             client,
             headers,
             request_id=2,
-            name="memory_validate",
+            name="memory_save",
             arguments={"conversation_json": _fresh_payload(profile)},
         )
-        assert validate["status"] == "ok"
-        assert validate["valid"] is True
-        assert validate["id"] is None
-        assert validate["results"] == []
-        assert validate["cursor"] is None
-        assert validate["error_code"] is None
-        assert validate["error_message"] is None
+        assert saved["status"] == "ok"
+        assert isinstance(saved["id"], str)
+        assert saved["outcome"] == "created"
+        assert saved["review_state"] == "active"
 
-        insert = _call_tool(
+        detailed_ask = _call_tool(
             client,
             headers,
             request_id=3,
-            name="memory_insert",
-            arguments={"conversation_json": _fresh_payload(profile)},
+            name="memory_ask",
+            arguments={
+                "question": profile["query"],
+                "top_k": 5,
+                "response_format": "detailed",
+            },
         )
-        assert insert["status"] == "ok"
-        assert isinstance(insert["id"], str)
-        assert insert["embedded_chunks"] == 2
-        assert insert["error_code"] is None
-        assert insert["error_message"] is None
-
-        search = _call_tool(
-            client,
-            headers,
-            request_id=4,
-            name="memory_search",
-            arguments={"query": profile["query"], "top_k": 5, "limit": 5},
+        assert detailed_ask["status"] == "ok"
+        assert detailed_ask["answer"]
+        assert saved["id"] in {
+            citation.get("id") or citation.get("conversation_id")
+            for citation in detailed_ask["citations"]
+        }
+        stored_row = next(
+            row for row in detailed_ask["results"] if row["id"] == saved["id"]
         )
-        assert search["status"] == "ok"
-        assert search["results"]
-        search_row = search["results"][0]
-        assert search_row["id"] == insert["id"]
-        assert search["cursor"] is None
-        assert search["error_code"] is None
-        assert search["error_message"] is None
-        assert "conversation" not in search_row
-        assert search_row["citation"]["id"] == insert["id"]
-        assert search_row["citation"]["source"] == profile["expected"]["source"]
-        assert "hash" not in json.dumps(search_row)
-
-        retrieve = _call_tool(
-            client,
-            headers,
-            request_id=5,
-            name="memory_retrieve",
-            arguments={"id": insert["id"], "response_format": "detailed"},
-        )
-        assert retrieve["status"] == "ok"
-        assert retrieve["id"] == insert["id"]
-        assert retrieve["results"] == []
-        assert retrieve["cursor"] is None
-        assert retrieve["error_code"] is None
-        assert retrieve["error_message"] is None
-        assert retrieve["memory"]["id"] == insert["id"]
-        _assert_public_memory_shape(retrieve["memory"], profile)
+        _assert_public_memory_shape(stored_row["conversation"], profile)
 
         ask = _call_tool(
             client,
             headers,
-            request_id=6,
+            request_id=4,
             name="memory_ask",
             arguments={"question": profile["query"], "top_k": 5},
         )
@@ -447,23 +418,20 @@ def test_mcp_client_malformed_payloads_return_invalid_input_envelope(
     profile = {"name": f"negative-{case['name']}", "version": "smoke"}
     with _mcp_client(tmp_path / case["name"]) as client:
         headers = _initialize(client, profile)
-        for request_id, tool_name in enumerate(("memory_validate", "memory_insert"), start=2):
-            result = _call_tool(
-                client,
-                headers,
-                request_id=request_id,
-                name=tool_name,
-                arguments=copy.deepcopy(case["arguments"]),
-            )
+        result = _call_tool(
+            client,
+            headers,
+            request_id=2,
+            name="memory_save",
+            arguments=copy.deepcopy(case["arguments"]),
+        )
 
-            assert result["status"] == "error"
-            assert result["error_code"] == "invalid_input"
-            assert case["expected_message"] in result["error_message"]
-            assert result["id"] is None
-            assert result["results"] == []
-            assert result["cursor"] is None
-            if tool_name == "memory_validate":
-                assert result["valid"] is False
+        assert result["status"] == "error"
+        assert result["error_code"] == "invalid_input"
+        assert case["expected_message"] in result["error_message"]
+        assert result["id"] is None
+        assert result["results"] == []
+        assert result["cursor"] is None
 
 
 def test_ollama_chat_completion_smoke() -> None:

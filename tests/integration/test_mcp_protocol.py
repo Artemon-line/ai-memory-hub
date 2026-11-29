@@ -14,11 +14,8 @@ def _event_data_json(event_stream_body: str) -> dict[str, object]:
     raise AssertionError("No event-stream data payload found")
 
 
-def _mcp_client(*, tool_profile: str | None = None) -> TestClient:
-    config: dict[str, object] = {"interfaces": {"mcp": True, "api": False}}
-    if tool_profile is not None:
-        config["mcp"] = {"tool_profile": tool_profile}
-    app = create_app(config=config)
+def _mcp_client() -> TestClient:
+    app = create_app(config={"interfaces": {"mcp": True, "api": False}})
     return TestClient(app)
 
 
@@ -91,13 +88,7 @@ def test_mcp_initialize_and_tools_list_with_session() -> None:
         tools = result.get("tools")
         assert isinstance(tools, list)
         tool_names = {tool["name"] for tool in tools if isinstance(tool, dict) and "name" in tool}
-        assert {
-            "memory_validate",
-            "memory_insert",
-            "memory_save",
-            "memory_search",
-            "memory_retrieve",
-        }.issubset(tool_names)
+        assert tool_names == {"memory_save", "memory_ask"}
         tools_by_name = {tool["name"]: tool for tool in tools if isinstance(tool, dict) and "name" in tool}
         for tool in tools:
             if not isinstance(tool, dict):
@@ -108,99 +99,22 @@ def test_mcp_initialize_and_tools_list_with_session() -> None:
             properties = schema.get("properties", {})
             assert isinstance(properties, dict)
             assert "ctx" not in properties
-        for tool_name in ("memory_validate", "memory_insert", "memory_save"):
-            tool = tools_by_name[tool_name]
-            schema = tool["inputSchema"]
-            conversation_schema = schema["properties"]["conversation_json"]
-            assert conversation_schema["type"] == "object"
-            guidance = tool["_meta"]["ai-memory-hub/input-guidance"]["conversation_json"]
-            assert guidance["type"] == "object"
-            assert "not as a string" in guidance["instructions"][0]
-            assert any("metadata.summary" in item for item in guidance["instructions"])
-            assert "id" not in guidance["minimal_example"]
-            assert "summary" in guidance["minimal_example"]["metadata"]
-        insert_annotations = tools_by_name["memory_insert"]["annotations"]
-        assert insert_annotations["readOnlyHint"] is False
-        assert insert_annotations["destructiveHint"] is False
-        assert insert_annotations["idempotentHint"] is False
-        assert insert_annotations["openWorldHint"] is False
-        insert_auth = tools_by_name["memory_insert"]["_meta"]["ai-memory-hub/auth"]
-        assert insert_auth["auth_mode"] == "none"
-        assert insert_auth["required_scopes"] == []
-        assert insert_auth["scopes_when_authenticated"] == ["memory:read", "memory:write"]
-        assert insert_auth["memory_effect"] == "writes local conversation memory"
-        assert "write_scope" not in insert_auth
-        assert "deduplicated" in insert_auth["retry_behavior"]
-        assert "MCP client/server auth configuration" in insert_auth["configuration_hint"]
-        assert "tool approval" in insert_auth["approval_hint"]
-        for tool_name in (
-            "memory_validate",
-            "memory_search",
-            "memory_retrieve",
-            "memory_ask",
-            "memory_fact_search",
-            "memory_profile_get",
-            "memory_project_list",
-            "memory_project_default_get",
-            "memory_project_get",
-        ):
-            annotations = tools_by_name[tool_name]["annotations"]
-            assert annotations["readOnlyHint"] is True
-            assert annotations["destructiveHint"] is False
-            assert annotations["idempotentHint"] is True
-            assert annotations["openWorldHint"] is False
-            auth = tools_by_name[tool_name]["_meta"]["ai-memory-hub/auth"]
-            assert auth["auth_mode"] == "none"
-            assert auth["required_scopes"] == []
-            assert auth["scopes_when_authenticated"] == ["memory:read"]
-            assert "write_scope" not in auth
-        profile_auth = tools_by_name["memory_profile_get"]["_meta"]["ai-memory-hub/auth"]
-        assert "does not store user conversation memory" in profile_auth["internal_side_effects"]
-        for tool_name in (
-            "memory_search",
-            "memory_retrieve",
-            "memory_ask",
-            "memory_fact_search",
-            "memory_profile_get",
-        ):
-            schema = tools_by_name[tool_name]["inputSchema"]
-            response_format_schema = schema["properties"]["response_format"]
-            assert response_format_schema["enum"] == ["concise", "detailed"]
-            assert response_format_schema["default"] == "concise"
-        for tool_name in ("memory_fact_search", "memory_profile_get"):
-            schema = tools_by_name[tool_name]["inputSchema"]
-            limit_schema = schema["properties"]["limit"]
-            assert limit_schema["minimum"] == 1
-            assert limit_schema["maximum"] == 100
-            assert "concise" in limit_schema["description"]
-
-
-def test_mcp_simple_tool_profile_lists_only_save_and_ask() -> None:
-    with _mcp_client(tool_profile="simple") as client:
-        headers = _init_headers(client)
-        response = client.post(
-            "/mcp/",
-            json={"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
-            headers=headers,
-        )
-
-    assert response.status_code == 200
-    result = _event_data_json(response.text)["result"]
-    assert isinstance(result, dict)
-    tools = result.get("tools")
-    assert isinstance(tools, list)
-    assert {tool["name"] for tool in tools if isinstance(tool, dict)} == {
-        "memory_save",
-        "memory_ask",
-    }
-    tools_by_name = {tool["name"]: tool for tool in tools if isinstance(tool, dict)}
-    save = tools_by_name["memory_save"]
+        save = tools_by_name["memory_save"]
+        ask = tools_by_name["memory_ask"]
     assert save["annotations"]["readOnlyHint"] is False
+    assert save["annotations"]["destructiveHint"] is False
     assert save["inputSchema"]["properties"]["conversation_json"]["type"] == "object"
+    save_auth = save["_meta"]["ai-memory-hub/auth"]
+    assert save_auth["scopes_when_authenticated"] == ["memory:read", "memory:write"]
+    assert ask["annotations"]["readOnlyHint"] is True
+    assert ask["inputSchema"]["properties"]["question"]["type"] == "string"
+    assert ask["_meta"]["ai-memory-hub/auth"]["scopes_when_authenticated"] == [
+        "memory:read"
+    ]
 
 
 def test_mcp_tools_list_cursor_pagination_is_stable() -> None:
-    with _mcp_client_with_page_size(3) as client:
+    with _mcp_client_with_page_size(1) as client:
         headers = _init_headers(client)
 
         first_response = client.post(
@@ -213,7 +127,7 @@ def test_mcp_tools_list_cursor_pagination_is_stable() -> None:
         assert isinstance(first_result, dict)
         first_tools = first_result.get("tools")
         assert isinstance(first_tools, list)
-        assert len(first_tools) == 3
+        assert len(first_tools) == 1
         next_cursor = first_result.get("nextCursor")
         assert isinstance(next_cursor, str)
 
@@ -260,7 +174,7 @@ def test_mcp_list_invalid_cursor_returns_protocol_error() -> None:
         assert error["code"] == -32602
 
 
-def test_mcp_resource_templates_list_cursor_pagination() -> None:
+def test_mcp_does_not_advertise_resource_templates() -> None:
     with _mcp_client_with_page_size(2) as client:
         headers = _init_headers(client)
         first_response = client.post(
@@ -278,11 +192,11 @@ def test_mcp_resource_templates_list_cursor_pagination() -> None:
         assert isinstance(first_result, dict)
         templates = first_result.get("resourceTemplates")
         assert isinstance(templates, list)
-        assert len(templates) == 2
-        assert isinstance(first_result.get("nextCursor"), str)
+        assert templates == []
+        assert first_result.get("nextCursor") is None
 
 
-def test_mcp_prompts_and_resources_list_cursor_pagination() -> None:
+def test_mcp_does_not_advertise_legacy_prompts_or_resources() -> None:
     with _mcp_client_with_page_size(1) as client:
         headers = _init_headers(client)
         for method, result_key in (
@@ -299,24 +213,8 @@ def test_mcp_prompts_and_resources_list_cursor_pagination() -> None:
             assert isinstance(first_result, dict)
             first_items = first_result.get(result_key)
             assert isinstance(first_items, list)
-            assert len(first_items) == 1
-            next_cursor = first_result.get("nextCursor")
-            assert isinstance(next_cursor, str)
-
-            second_response = client.post(
-                "/mcp/",
-                json={
-                    "jsonrpc": "2.0",
-                    "id": 3,
-                    "method": method,
-                    "params": {"cursor": next_cursor},
-                },
-                headers=headers,
-            )
-            assert second_response.status_code == 200
-            second_result = _event_data_json(second_response.text)["result"]
-            assert isinstance(second_result, dict)
-            assert isinstance(second_result.get(result_key), list)
+            assert first_items == []
+            assert first_result.get("nextCursor") is None
 
 
 def test_mcp_logging_set_level_validation() -> None:

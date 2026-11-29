@@ -20,7 +20,7 @@ def _mcp_client() -> TestClient:
     return TestClient(app)
 
 
-def test_mcp_prompts_list_and_get() -> None:
+def test_mcp_prompts_are_not_advertised() -> None:
     with _mcp_client() as client:
         headers = initialize_mcp_session(client)
         list_response = client.post(
@@ -33,92 +33,4 @@ def test_mcp_prompts_list_and_get() -> None:
         assert isinstance(list_result, dict)
         prompts = list_result.get("prompts")
         assert isinstance(prompts, list)
-        prompt_names = {item.get("name") for item in prompts if isinstance(item, dict)}
-        assert {
-            "save_conversation",
-            "search_memory",
-            "ask_memory",
-            "summarize_conversation",
-            "create_handoff",
-            "resume_handoff",
-        }.issubset(prompt_names)
-
-        get_response = client.post(
-            "/mcp/",
-            json={
-                "jsonrpc": "2.0",
-                "id": 3,
-                "method": "prompts/get",
-                "params": {"name": "search_memory", "arguments": {"query": "hello"}},
-            },
-            headers=headers,
-        )
-        assert get_response.status_code == 200
-        get_result = _event_data_json(get_response.text)["result"]
-        assert isinstance(get_result, dict)
-        messages = get_result.get("messages")
-        assert isinstance(messages, list)
-        assert messages
-        text_content = messages[0]["content"]["text"]
-        assert "memory_search" in text_content
-        assert "query=\"hello\"" in text_content
-
-        ask_response = client.post(
-            "/mcp/",
-            json={
-                "jsonrpc": "2.0",
-                "id": 4,
-                "method": "prompts/get",
-                "params": {"name": "ask_memory", "arguments": {"question": "what changed?", "top_k": "3"}},
-            },
-            headers=headers,
-        )
-        assert ask_response.status_code == 200
-        ask_result = _event_data_json(ask_response.text)["result"]
-        assert isinstance(ask_result, dict)
-        ask_messages = ask_result.get("messages")
-        assert isinstance(ask_messages, list)
-        assert ask_messages
-        ask_text = ask_messages[0]["content"]["text"]
-        assert "memory_ask" in ask_text
-        assert "question=\"what changed?\"" in ask_text
-        assert "top_k=3" in ask_text
-
-        create_response = client.post(
-            "/mcp/",
-            json={
-                "jsonrpc": "2.0",
-                "id": 5,
-                "method": "prompts/get",
-                "params": {
-                    "name": "create_handoff",
-                    "arguments": {"objective": "ship release"},
-                },
-            },
-            headers=headers,
-        )
-        create_text = _event_data_json(create_response.text)["result"]["messages"][0]["content"]["text"]
-        assert "memory_validate" in create_text
-        assert "memory_insert" in create_text
-        assert "metadata.handoff_at" in create_text
-        assert 'objective="ship release"' in create_text
-
-        resume_response = client.post(
-            "/mcp/",
-            json={
-                "jsonrpc": "2.0",
-                "id": 6,
-                "method": "prompts/get",
-                "params": {
-                    "name": "resume_handoff",
-                    "arguments": {"query": "release checks"},
-                },
-            },
-            headers=headers,
-        )
-        resume_text = _event_data_json(resume_response.text)["result"]["messages"][0]["content"]["text"]
-        assert "memory_ask" in resume_text
-        assert "handoff_only=true" in resume_text
-        assert "max_context_tokens=512" in resume_text
-        assert "handoff.resume_hint" in resume_text
-        assert "memory_retrieve" in resume_text
+        assert prompts == []
