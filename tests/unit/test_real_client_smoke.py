@@ -70,43 +70,38 @@ def test_gateway_chat_completion_requests_tool_call() -> None:
     response = real_client_smoke._openai_chat_response({"model": "m", "messages": [{"role": "user", "content": "go"}]})
 
     tool_call = response["choices"][0]["message"]["tool_calls"][0]
-    assert tool_call["function"]["name"] == "memory_validate"
+    assert tool_call["function"]["name"] == "memory_save"
     assert real_client_smoke.SMOKE_MARKER in tool_call["function"]["arguments"]
     assert "handoff_at" in tool_call["function"]["arguments"]
 
 
 def test_gateway_moves_to_next_tool_after_prior_tool_result() -> None:
     messages = [
-        {"role": "assistant", "tool_calls": [{"function": {"name": "memory_validate"}}]},
-        {"role": "tool", "name": "memory_validate", "content": '{"status":"ok"}'},
+        {"role": "assistant", "tool_calls": [{"function": {"name": "memory_save"}}]},
+        {"role": "tool", "name": "memory_save", "content": '{"status":"ok"}'},
     ]
 
     response = real_client_smoke._openai_chat_response({"model": "m", "messages": messages})
 
     tool_call = response["choices"][0]["message"]["tool_calls"][0]
-    assert tool_call["function"]["name"] == "memory_insert"
+    assert tool_call["function"]["name"] == "memory_ask"
 
 
-def test_responses_gateway_requests_fact_search_after_ask() -> None:
+def test_responses_gateway_completes_after_save_and_ask() -> None:
     response = real_client_smoke._openai_responses_response(
         {
             "input": [
-                {"type": "function_call", "name": "memory_validate"},
-                {"type": "function_call", "name": "memory_insert"},
-                {"type": "function_call", "name": "memory_search"},
-                {"type": "function_call", "name": "memory_retrieve"},
+                {"type": "function_call", "name": "memory_save"},
                 {"type": "function_call", "name": "memory_ask"},
             ]
         }
     )
 
     output = response["output"][0]
-    arguments = json.loads(output["arguments"])
-    assert output["name"] == "memory_fact_search"
-    assert output["namespace"] == "mcp__ai_memory_hub"
-    assert arguments == {"subject": "user", "predicate": "likes", "response_format": "concise"}
+    assert output["type"] == "message"
+    assert output["content"][0]["text"] == "Smoke complete."
     assert real_client_smoke.SMOKE_FACT_OBJECT in json.dumps(
-        real_client_smoke._tool_input("memory_insert")
+        real_client_smoke._tool_input("memory_save")
     )
 
 
@@ -114,11 +109,11 @@ def test_responses_gateway_uses_the_clients_exposed_mcp_tool_name() -> None:
     response = real_client_smoke._openai_responses_response(
         {
             "input": [{"type": "message", "content": "go"}],
-            "tools": [{"type": "function", "name": "ai-memory-hub_memory_validate"}],
+            "tools": [{"type": "function", "name": "ai-memory-hub_memory_save"}],
         }
     )
 
-    assert response["output"][0]["name"] == "ai-memory-hub_memory_validate"
+    assert response["output"][0]["name"] == "ai-memory-hub_memory_save"
 
 
 def test_responses_gateway_waits_for_opencode_mcp_discovery() -> None:
@@ -158,7 +153,7 @@ def test_responses_gateway_uses_opencode_execute_for_code_mode_mcp() -> None:
     output = response["output"][0]
     arguments = json.loads(output["arguments"])
     assert output["name"] == "execute"
-    assert 'tools["ai-memory-hub"].memory_validate' in arguments["code"]
+    assert 'tools["ai-memory-hub"].memory_save' in arguments["code"]
 
 
 def test_tool_sequence_ignores_names_in_injected_mcp_instructions() -> None:
@@ -167,30 +162,19 @@ def test_tool_sequence_ignores_names_in_injected_mcp_instructions() -> None:
         {
             "type": "message",
             "role": "developer",
-            "content": "Use memory_validate, memory_insert, memory_search, memory_retrieve, memory_ask, and memory_fact_search.",
+            "content": "Use memory_save and memory_ask.",
         },
     ]
 
-    assert real_client_smoke._next_tool_name(messages) == "memory_validate"
+    assert real_client_smoke._next_tool_name(messages) == "memory_save"
 
 
-def test_real_client_smoke_retrieve_uses_concise_response_format() -> None:
-    arguments = real_client_smoke._tool_input(
-        "memory_retrieve",
-        {"insert_result": {"id": "11111111-2222-4333-8444-555555555555"}},
-    )
+def test_real_client_smoke_save_marks_explicit_handoff() -> None:
+    arguments = real_client_smoke._tool_input("memory_save")
 
-    assert arguments == {
-        "id": "11111111-2222-4333-8444-555555555555",
-        "response_format": "concise",
-    }
-
-
-def test_real_client_smoke_search_resumes_only_handoffs() -> None:
-    arguments = real_client_smoke._tool_input("memory_search")
-
-    assert arguments["handoff_only"] is True
-    assert arguments["query"] == real_client_smoke.SMOKE_MARKER
+    metadata = arguments["conversation_json"]["metadata"]
+    assert metadata["handoff_at"] == "2026-06-12T00:05:00Z"
+    assert metadata["save_intent"] == "explicit_user_request"
 
 
 def test_responses_stream_emits_tool_arguments_and_completed_event() -> None:
@@ -202,7 +186,7 @@ def test_responses_stream_emits_tool_arguments_and_completed_event() -> None:
     event_types = [event["type"] for event in events]
 
     assert response["output"][0]["type"] == "function_call"
-    assert response["output"][0]["name"] == "memory_validate"
+    assert response["output"][0]["name"] == "memory_save"
     assert response["output"][0]["namespace"] == "mcp__ai_memory_hub"
     assert "response.function_call_arguments.done" in event_types
     assert event_types[-1] == "response.completed"
@@ -221,13 +205,13 @@ def test_sse_frames_encode_events_and_done_marker() -> None:
 
 def test_unsupported_tool_call_is_reported_as_dispatch_error(tmp_path: Path) -> None:
     log = tmp_path / "codex.stderr.log"
-    log.write_text("ERROR router: unsupported call: mcp__ai_memory_hub.memory_insert\n", encoding="utf-8")
+    log.write_text("ERROR router: unsupported call: mcp__ai_memory_hub.memory_save\n", encoding="utf-8")
 
     reason = real_client_smoke._client_dispatch_error(log)
 
     assert reason == (
         "client did not dispatch MCP tool call: unsupported call "
-        "mcp__ai_memory_hub.memory_insert"
+        "mcp__ai_memory_hub.memory_save"
     )
 
 

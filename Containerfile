@@ -29,6 +29,7 @@ RUN apt-get update && \
       libsmartcols1=2.41.5-0+deb13u1 \
       libsqlite3-0=3.46.1-7+deb13u2 \
       libssl3t64=3.5.7-1~deb13u3 \
+      libzstd1=1.5.7+dfsg-1+deb13u1 \
       libuuid1=2.41.5-0+deb13u1 \
       login=1:4.16.0-2+really2.41.5-0+deb13u1 \
       mount=2.41.5-0+deb13u1 \

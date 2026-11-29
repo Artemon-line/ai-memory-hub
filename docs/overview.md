@@ -788,27 +788,11 @@ and project summaries from stored message text. Generated summaries are stored
 separately from raw chunks and normalized facts; the conversation summary is
 returned as `metadata.generated_summary` on search and retrieve responses.
 
-`memory_insert` accepts one complete conversation object. There is intentionally
-no bulk MCP insert tool. Clients may include a short `metadata.summary`, but
+`memory_save` accepts one complete conversation object. There is intentionally
+no bulk MCP save tool. Clients may include a short `metadata.summary`, but
 must still send the complete `messages` list.
 
-Resources:
-
-- `memory://conversation/example`
-
-Templates:
-
-- `memory://conversation/{id}`
-- `memory://search/{query}`
-- `memory://timeline/{day}`
-- `memory://health`
-
-Prompts:
-
-- `save_conversation`
-- `search_memory`
-- `ask_memory`
-- `summarize_conversation`
+The public MCP server exposes no resources, resource templates, or prompts.
 
 ## MCP Session Flow
 

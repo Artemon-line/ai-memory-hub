@@ -26,10 +26,10 @@ DEFAULT_CLIENTS = ("claude", "copilot", "codex", "opencode", "gemini")
 STARTER_CLIENTS = {"claude", "copilot"}
 SMOKE_MARKER = "weekly real-client smoke test marker"
 SMOKE_PROMPT = (
-    "Use the ai-memory-hub MCP server for a two-agent handoff. As Agent A, validate "
-    f"and insert a short unfinished-work conversation about the {SMOKE_MARKER}, with "
-    "metadata.handoff_at set. As Agent B, search with handoff_only=true, retrieve the "
-    "result by ID, and ask what should happen next. Inspect saved facts and report the inserted ID."
+    "Use the ai-memory-hub MCP server for a two-agent handoff. As Agent A, save "
+    f"a short unfinished-work conversation about the {SMOKE_MARKER}, with "
+    "metadata.handoff_at set. As Agent B, ask what should happen next and report "
+    "the saved memory ID from the receipt."
 )
 SMOKE_FACT_OBJECT = "real-client smoke checks"
 _CONTENT_TYPE_HEADER = "content-type"
@@ -224,7 +224,7 @@ def run_client(
 
 def verify_memory_created(*, hub_url: str, marker: str) -> dict[str, Any]:
     search = _post_json(
-        f"{hub_url.rstrip('/')}/memory/search",
+        f"{hub_url.rstrip('/')}/operator/memory/search",
         {"query": marker, "top_k": 5, "result_mode": "compact", "handoff_only": True},
     )
     results = search.get("results", []) if isinstance(search, dict) else []
@@ -232,7 +232,9 @@ def verify_memory_created(*, hub_url: str, marker: str) -> dict[str, Any]:
     memory_id = first.get("id") if isinstance(first, dict) else None
     if not memory_id:
         return {"status": "failed", "reason": "direct search did not find smoke marker"}
-    retrieve = _post_json(f"{hub_url.rstrip('/')}/memory/retrieve", {"id": memory_id})
+    retrieve = _post_json(
+        f"{hub_url.rstrip('/')}/operator/memory/retrieve", {"id": memory_id}
+    )
     metadata = retrieve.get("memory", {}).get("metadata", {}) if isinstance(retrieve, dict) else {}
     if not isinstance(metadata, dict) or not metadata.get("handoff_at"):
         return {"status": "failed", "reason": "retrieved smoke memory is not marked as a handoff"}
@@ -244,7 +246,7 @@ def verify_memory_created(*, hub_url: str, marker: str) -> dict[str, Any]:
     if marker not in json.dumps(retrieve).lower() and "real-client" not in str(answer).lower():
         return {"status": "failed", "reason": "retrieve/ask verification did not contain smoke evidence"}
     facts = _post_json(
-        f"{hub_url.rstrip('/')}/memory/facts/search",
+        f"{hub_url.rstrip('/')}/operator/memory/facts/search",
         {"subject": "user", "predicate": "likes"},
     )
     fact_results = facts.get("results", []) if isinstance(facts, dict) else []
@@ -459,7 +461,7 @@ def _wait_for_hub(hub_url: str, *, timeout_seconds: int) -> None:
     last_error = ""
     while time.monotonic() < deadline:
         try:
-            _post_json(f"{hub_url.rstrip('/')}/memory/search", {"query": "startup", "top_k": 1})
+            _get_json(f"{hub_url.rstrip('/')}/ready")
             return
         except Exception as exc:  # noqa: BLE001 - startup polling reports the last error.
             last_error = str(exc)
@@ -898,12 +900,8 @@ def _next_tool_name(messages: Any) -> str | None:
         ]
     text = json.dumps(messages).lower()
     sequence = (
-        "memory_validate",
-        "memory_insert",
-        "memory_search",
-        "memory_retrieve",
+        "memory_save",
         "memory_ask",
-        "memory_fact_search",
     )
     for name in sequence:
         if name not in text:
@@ -921,48 +919,17 @@ def _tool_input(tool_name: str, context: Any | None = None) -> dict[str, Any]:
             {"role": "assistant", "text": "The weekly real-client smoke test conversation was saved."},
         ],
     }
-    if tool_name in {"memory_validate", "memory_insert"}:
+    if tool_name == "memory_save":
         conversation["metadata"]["handoff_at"] = "2026-06-12T00:05:00Z"
         conversation["metadata"]["save_intent"] = "explicit_user_request"
         return {"conversation_json": conversation}
-    if tool_name == "memory_search":
-        return {
-            "query": SMOKE_MARKER,
-            "top_k": 5,
-            "result_mode": "compact",
-            "response_format": "concise",
-            "handoff_only": True,
-        }
-    if tool_name == "memory_retrieve":
-        return {
-            "id": _extract_memory_id(context) or "use-search-result-id",
-            "response_format": "concise",
-        }
     if tool_name == "memory_ask":
         return {
             "question": f"What was the conversation about: {SMOKE_MARKER}?",
             "top_k": 5,
             "response_format": "concise",
         }
-    if tool_name == "memory_fact_search":
-        return {
-            "subject": "user",
-            "predicate": "likes",
-            "response_format": "concise",
-        }
     return {}
-
-
-def _extract_memory_id(context: Any) -> str | None:
-    text = json.dumps(context)
-    for pattern in (
-        r'"id"\s*:\s*"([0-9a-fA-F-]{32,36})"',
-        r"'id'\s*:\s*'([0-9a-fA-F-]{32,36})'",
-    ):
-        match = re.search(pattern, text)
-        if match:
-            return match.group(1)
-    return None
 
 
 def _openai_final_response(payload: dict[str, Any]) -> dict[str, Any]:

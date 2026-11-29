@@ -502,7 +502,7 @@ jobs:
           done
           test "$ready" = "true"
 
-          curl -fsS -X POST http://127.0.0.1:8000/memory/insert \
+          curl -fsS -X POST http://127.0.0.1:8000/memory/save \
             -H "Content-Type: application/json" \
             -d '{
               "source": "compose-default-smoke",
@@ -517,9 +517,9 @@ jobs:
               "metadata": {"tags": ["compose", "smoke"]}
             }'
 
-          curl -fsS -X POST http://127.0.0.1:8000/memory/search \
+          curl -fsS -X POST http://127.0.0.1:8000/memory/ask \
             -H "Content-Type: application/json" \
-            -d '{"query":"amber-vector","top_k":3}' \
+            -d '{"question":"What is the compose default smoke phrase?","top_k":3}' \
             | tee compose-default-search.json
           grep -q "amber-vector" compose-default-search.json
 
@@ -616,7 +616,7 @@ jobs:
 
           unauth_status="$(
             curl -sS -o compose-unauth.json -w '%{http_code}' \
-              -X POST http://127.0.0.1:8000/memory/insert \
+              -X POST http://127.0.0.1:8000/memory/save \
               -H "Content-Type: application/json" \
               -d '{"source":"compose-oauth-smoke","messages":[{"role":"user","text":"blocked"}]}'
           )"
@@ -659,7 +659,7 @@ jobs:
           PY
           CI_OAUTH_TOKEN="$(cat compose-token.txt)"
 
-          curl -fsS -X POST http://127.0.0.1:8000/memory/insert \
+          curl -fsS -X POST http://127.0.0.1:8000/memory/save \
             -H "Authorization: Bearer $CI_OAUTH_TOKEN" \
             -H "Content-Type: application/json" \
             -d '{
@@ -675,10 +675,10 @@ jobs:
               "metadata": {"tags": ["compose", "oauth", "smoke"]}
             }'
 
-          curl -fsS -X POST http://127.0.0.1:8000/memory/search \
+          curl -fsS -X POST http://127.0.0.1:8000/memory/ask \
             -H "Authorization: Bearer $CI_OAUTH_TOKEN" \
             -H "Content-Type: application/json" \
-            -d '{"query":"blue-lantern","top_k":3}' \
+            -d '{"question":"What is the compose OAuth smoke phrase?","top_k":3}' \
             | tee compose-oauth-search.json
           grep -q "blue-lantern" compose-oauth-search.json
 

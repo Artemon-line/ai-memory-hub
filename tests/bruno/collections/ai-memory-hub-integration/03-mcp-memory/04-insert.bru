@@ -1,5 +1,5 @@
 meta {
-  name: MCP insert memory
+  name: MCP save memory
   type: http
   seq: 23
   tags: [
@@ -26,7 +26,7 @@ body:json {
     "id": 4,
     "method": "tools/call",
     "params": {
-      "name": "memory_insert",
+      "name": "memory_save",
       "arguments": {
         "conversation_json": {
           "source": "bruno-mcp",
@@ -59,12 +59,12 @@ assert {
 tests {
   const { toolPayload } = require("./scripts/mcp.js");
 
-  test("mcp insert succeeds", function() {
+  test("mcp save succeeds", function() {
     expect(res.status).to.equal(200);
     const payload = toolPayload(res.body);
     expect(payload.status).to.equal("ok");
     expect(payload.id).to.be.a("string");
-    expect(payload.embedded_chunks).to.be.greaterThan(0);
+    expect(payload.outcome).to.be.a("string");
     bru.setVar("mcp_memory_id", payload.id);
   });
 }

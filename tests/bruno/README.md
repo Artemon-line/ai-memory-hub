@@ -70,20 +70,18 @@ The executable P0 slice covers:
 
 - `/health`
 - `/ready`
-- `POST /memory/insert`
-- `POST /memory/search`
+- `POST /memory/save`
 - `POST /memory/ask`
+- operator search used for deterministic result assertions
 - MCP `initialize`
 - MCP `tools/list`
-- MCP `memory_validate`
-- MCP `memory_insert`
-- MCP `memory_search`
+- MCP `memory_save`
 - MCP `memory_ask`
 - API/MCP source, date range, and tag filter smoke coverage
 - bearer-token missing-token rejection for API and MCP
 - private owner isolation
 - shared-project API search/ask across two project members
-- shared-project MCP search with bearer auth
+- shared-project MCP ask with bearer auth
 - OAuth resource-server protected-resource metadata guard in CI
 
 Detailed validation, auth edge cases, storage adapter behavior, and ranking
