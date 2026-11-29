@@ -98,7 +98,7 @@ ai-memory-hub | RUNNING host=127.0.0.1 port=8000
 $ curl -fsS http://127.0.0.1:8000/ready
 {"status":"ok",...}
 
-$ curl -fsS -X POST http://127.0.0.1:8000/memory/insert \
+$ curl -fsS -X POST http://127.0.0.1:8000/memory/save \
   -H "Content-Type: application/json" \
   -d '{
     "messages": [
@@ -111,7 +111,7 @@ $ curl -fsS -X POST http://127.0.0.1:8000/memory/insert \
       "tags": ["demo"]
     }
   }'
-{"conversation_id":"...","status":"inserted",...}
+{"status":"ok","id":"...","outcome":"created","review_state":"active",...}
 
 $ curl -fsS -X POST http://127.0.0.1:8000/memory/ask \
   -H "Content-Type: application/json" \

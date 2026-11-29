@@ -123,16 +123,16 @@ openclaw mcp doctor ai-memory-hub-local --probe
 Run OpenClaw natively:
 
 ```bash
-openclaw agent --message "Use the configured ai-memory-hub MCP server. First call memory_validate, then memory_insert, then memory_retrieve. Save a short conversation with source openclaw, title OpenClaw Native MCP Test, and one user message: The OpenClaw native MCP validation phrase is coral-index. After saving, report the memory ID."
+openclaw agent --message "Use the configured ai-memory-hub MCP server. Call memory_save exactly once to save a short conversation with source openclaw, title OpenClaw Native MCP Test, metadata.save_intent set to explicit_user_request, and one user message: The OpenClaw native MCP validation phrase is coral-index. Then call memory_ask exactly once to answer: What is the OpenClaw native MCP validation phrase? Report the saved memory ID and answer."
 ```
 
 Expected behavior:
 
 - OpenClaw discovers the configured ai-memory-hub MCP tools.
-- OpenClaw validates the conversation before insert.
-- OpenClaw inserts one memory with `source: "openclaw"`.
-- OpenClaw retrieves the returned memory ID.
-- OpenClaw reports the memory ID in the final answer.
+- OpenClaw discovers exactly `memory_save` and `memory_ask`.
+- OpenClaw saves one memory with `source: "openclaw"`.
+- OpenClaw asks once and receives a cited answer containing `coral-index`.
+- OpenClaw reports the memory ID and answer.
 
 If OpenClaw uses server-prefixed tool names, the tools may appear with an
 `ai-memory-hub__` prefix. That is acceptable as long as the underlying
@@ -143,14 +143,6 @@ ai-memory-hub MCP tools are called.
 Use ai-memory-hub directly to confirm persistence:
 
 ```bash
-curl -fsS http://127.0.0.1:8000/memory/search \
-  -H 'Content-Type: application/json' \
-  -d '{"query":"coral-index","source":"openclaw","top_k":5}'
-```
-
-Ask over the saved memory:
-
-```bash
 curl -fsS http://127.0.0.1:8000/memory/ask \
   -H 'Content-Type: application/json' \
   -d '{"question":"What is the OpenClaw native MCP validation phrase?","source":"openclaw","top_k":5}'
@@ -158,10 +150,8 @@ curl -fsS http://127.0.0.1:8000/memory/ask \
 
 Expected direct verification:
 
-- Search returns at least one result with `conversation.source` set to
-  `openclaw`.
 - Ask returns an answer containing `coral-index`.
-- Citations or provenance point back to the OpenClaw-inserted memory.
+- Citations or provenance point back to the OpenClaw-saved memory.
 
 ## Bearer Auth Follow-Up
 
@@ -185,11 +175,10 @@ Do not mark OpenClaw supported until these are complete:
 
 - [x] Native setup documented.
 - [ ] `openclaw mcp probe ai-memory-hub-local --json` succeeds.
-- [ ] OpenClaw agent can call `memory_validate`.
-- [ ] OpenClaw agent can call `memory_insert`.
-- [ ] OpenClaw agent can call `memory_retrieve`.
-- [ ] Direct ai-memory-hub search finds the OpenClaw-inserted memory.
-- [ ] Direct ai-memory-hub ask answers from the OpenClaw-inserted memory.
+- [ ] OpenClaw sees exactly `memory_save` and `memory_ask`.
+- [ ] OpenClaw agent can call `memory_save` exactly once for the save prompt.
+- [ ] OpenClaw agent can call `memory_ask` exactly once for the recall prompt.
+- [ ] Direct ai-memory-hub ask answers from the OpenClaw-saved memory.
 - [ ] Any ai-memory-hub issues discovered during manual validation are fixed.
 - [ ] Bearer-token behavior is tested or explicitly documented as unsupported.
 - [ ] A stable headless/scriptable OpenClaw command is confirmed before adding

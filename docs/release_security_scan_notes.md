@@ -12,10 +12,9 @@ hardening pass rather than a formal audit sign-off.
   unresolved critical advisory with no patched release. Re-enable only after a
   safe upstream version is available and Dependabot no longer reports the
   critical alert.
-- MCP write tools now require `memory:write` even though `/mcp` itself only
-  requires `memory:read` to initialize and call read tools. A read-only OAuth
-  token can still search, but `memory_insert`, fact supersede, pending approve,
-  and pending reject return `insufficient_scope`.
+- `memory_save` requires `memory:write` even though `/mcp` itself only requires
+  `memory:read` to initialize and call `memory_ask`. A read-only OAuth token
+  receives `insufficient_scope` when it attempts to save.
 - LanceDB delete/replace filters now escape single quotes in `memory_id` values
   before passing filter strings to LanceDB.
 - The root image remains a SQLite/LanceDB quickstart image. Optional providers

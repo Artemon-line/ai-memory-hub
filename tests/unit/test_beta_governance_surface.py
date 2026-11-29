@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from memory.api.server import create_app
@@ -18,6 +19,30 @@ EXPECTED_MCP_TOOLS = {
 }
 
 FORBIDDEN_DESTRUCTIVE_TERMS = ("delete", "update", "archive", "restore")
+ACTIVE_AGENT_GUIDANCE = (
+    Path("README.md"),
+    Path("docs/agents.md"),
+    Path("docs/architecture.md"),
+    Path("docs/connect_ui.md"),
+    Path("docs/external_oidc.md"),
+    Path("docs/features.md"),
+    Path("docs/importing_conversations.md"),
+    Path("docs/openclaw_native_mcp_setup.md"),
+    Path("docs/overview.md"),
+    Path("docs/storage_provider_examples.md"),
+    Path("examples/k3s-local/README.md"),
+    Path("examples/oauth-resource-server/README.md"),
+    Path("examples/storage_providers/README.md"),
+)
+LEGACY_TOOL_PATTERN = re.compile(
+    r"\bmemory_(?:validate|insert|search|retrieve|lookup|fact_search|"
+    r"profile_get|fact_supersede|pending_approve|pending_reject|project_list|"
+    r"project_get|project_default_get)\b"
+)
+LEGACY_PUBLIC_ROUTE_PATTERN = re.compile(
+    r"(?<!/operator)/memory/(?:validate|insert|import|search|retrieve|lookup|"
+    r"facts|profile|pending|projects)(?:\b|/)"
+)
 
 
 class StubEmbedder:
@@ -151,3 +176,16 @@ def test_public_docs_keep_beta_history_append_only() -> None:
     assert "`v1.0.1-beta`" in text
     assert "review/delete" not in text
     assert "review/deletion" not in text
+
+
+def test_active_agent_guidance_uses_only_save_and_ask() -> None:
+    for path in ACTIVE_AGENT_GUIDANCE:
+        text = path.read_text(encoding="utf-8")
+        assert LEGACY_TOOL_PATTERN.search(text) is None, path
+        assert LEGACY_PUBLIC_ROUTE_PATTERN.search(text) is None, path
+
+    combined = "\n".join(
+        path.read_text(encoding="utf-8") for path in ACTIVE_AGENT_GUIDANCE
+    )
+    assert "memory_save" in combined
+    assert "memory_ask" in combined
