@@ -1,5 +1,5 @@
 meta {
-  name: MCP filtered search
+  name: MCP filtered ask
   type: http
   seq: 54
   tags: [
@@ -27,15 +27,15 @@ body:json {
     "id": 50,
     "method": "tools/call",
     "params": {
-      "name": "memory_search",
+      "name": "memory_ask",
       "arguments": {
-        "query": "cobalt filter key {{run_id}}",
+        "question": "What is the cobalt filter answer {{run_id}}?",
         "top_k": 100,
-        "limit": 100,
         "source": "bruno-filter-target",
         "date_from": "2026-06-15T00:00:00Z",
         "date_to": "2026-06-20T00:00:00Z",
-        "tags": ["target"]
+        "tags": ["target"],
+        "response_format": "detailed"
       }
     }
   }
@@ -48,12 +48,12 @@ assert {
 tests {
   const { toolPayload } = require("./scripts/mcp.js");
 
-  test("mcp filtered search includes target and excludes distractor", function() {
+  test("mcp filtered ask includes target and excludes distractor", function() {
     expect(res.status).to.equal(200);
     const payload = toolPayload(res.body);
     expect(payload.status).to.equal("ok");
-    expect(payload.results).to.be.an("array").that.is.not.empty;
-    const ids = payload.results.map((item) => item.id);
+    expect(payload.citations).to.be.an("array").that.is.not.empty;
+    const ids = payload.citations.map((item) => item.id);
     expect(ids).to.include(bru.getVar("filter_target_id"));
     expect(ids).to.not.include(bru.getVar("filter_distractor_id"));
   });

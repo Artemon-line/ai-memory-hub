@@ -133,7 +133,7 @@ def test_opencode_export_round_trips_through_hub(tmp_path: Path) -> None:
     assert payload["messages"][1]["text"].strip()
 
     with _hub_client(tmp_path / "hub") as client:
-        inserted = client.post("/memory/insert", json=payload)
+        inserted = client.post("/memory/save", json=payload)
         _write_artifact("hub-insert.json", inserted.text)
         assert inserted.status_code == 200, inserted.text
         inserted_body = inserted.json()

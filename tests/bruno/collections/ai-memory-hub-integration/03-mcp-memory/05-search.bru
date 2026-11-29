@@ -1,5 +1,5 @@
 meta {
-  name: MCP search memory
+  name: MCP ask memory
   type: http
   seq: 24
   tags: [
@@ -26,13 +26,13 @@ body:json {
     "id": 5,
     "method": "tools/call",
     "params": {
-      "name": "memory_search",
+      "name": "memory_ask",
       "arguments": {
-        "query": "Bruno MCP integration {{run_id}}",
+        "question": "What did the Bruno MCP integration {{run_id}} confirm?",
         "top_k": 100,
-        "limit": 100,
         "source": "bruno-mcp",
-        "tags": ["bruno", "mcp"]
+        "tags": ["bruno", "mcp"],
+        "response_format": "detailed"
       }
     }
   }
@@ -45,12 +45,12 @@ assert {
 tests {
   const { toolPayload } = require("./scripts/mcp.js");
 
-  test("mcp search finds inserted memory", function() {
+  test("mcp ask cites saved memory", function() {
     expect(res.status).to.equal(200);
     const payload = toolPayload(res.body);
     expect(payload.status).to.equal("ok");
-    expect(payload.results).to.be.an("array").that.is.not.empty;
-    const ids = payload.results.map((item) => item.id);
+    expect(payload.citations).to.be.an("array").that.is.not.empty;
+    const ids = payload.citations.map((item) => item.id);
     expect(ids).to.include(bru.getVar("mcp_memory_id"));
   });
 }

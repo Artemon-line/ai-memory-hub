@@ -36,15 +36,11 @@ assert {
 tests {
   const { eventPayload } = require("./scripts/mcp.js");
 
-  test("mcp tools list includes core tools", function() {
+  test("mcp tools list exposes exactly the two-operation contract", function() {
     expect(res.status).to.equal(200);
     const payload = eventPayload(res.body);
     const names = payload.result.tools.map((tool) => tool.name);
-    expect(names).to.include("memory_validate");
-    expect(names).to.include("memory_insert");
-    expect(names).to.include("memory_search");
-    expect(names).to.include("memory_retrieve");
-    expect(names).to.include("memory_ask");
+    expect(names.sort()).to.deep.equal(["memory_ask", "memory_save"]);
   });
 }
 

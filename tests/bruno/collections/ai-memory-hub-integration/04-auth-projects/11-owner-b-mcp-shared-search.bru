@@ -1,5 +1,5 @@
 meta {
-  name: Owner B MCP search shared project
+  name: Owner B MCP ask shared project
   type: http
   seq: 40
   tags: [
@@ -28,14 +28,14 @@ body:json {
     "id": 11,
     "method": "tools/call",
     "params": {
-      "name": "memory_search",
+      "name": "memory_ask",
       "arguments": {
-        "query": "saffron-lantern {{run_id}}",
+        "question": "What is the shared project phrase {{run_id}}?",
         "project_id": "{{shared_project_id}}",
         "top_k": 100,
-        "limit": 100,
         "source": "bruno-auth",
-        "tags": ["bruno", "shared"]
+        "tags": ["bruno", "shared"],
+        "response_format": "detailed"
       }
     }
   }
@@ -48,11 +48,11 @@ assert {
 tests {
   const { toolPayload } = require("./scripts/mcp.js");
 
-  test("owner b mcp search sees shared project memory", function() {
+  test("owner b mcp ask sees shared project memory", function() {
     expect(res.status).to.equal(200);
     const payload = toolPayload(res.body);
     expect(payload.status).to.equal("ok");
-    const ids = payload.results.map((item) => item.id);
+    const ids = payload.citations.map((item) => item.id);
     expect(ids).to.include(bru.getVar("shared_project_memory_id"));
   });
 }

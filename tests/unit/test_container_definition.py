@@ -496,7 +496,7 @@ def test_release_readiness_and_codeql_workflows_exist() -> None:
     assert "python -m pip install -r docs/requirements.txt" in release_readiness
     assert "mkdocs build --strict" in release_readiness
     assert "tools/validate_release_version.py" in release_readiness
-    assert "github/codeql-action/init@1ad29ea4a422cce9a242a9fae469541dcd08addc # v4" in codeql
+    assert "github/codeql-action/init@0911ee96d2d6c8def97122c36c5cadd93829a4b4 # v4" in codeql
     assert "security-events: write" in codeql
 
 

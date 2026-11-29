@@ -296,24 +296,9 @@ fact provenance such as qualifiers and summary provenance.
 
 ## MCP Resources And Prompts
 
-Resources are useful for clients that can browse MCP state:
-
-- `memory://conversation/example`
-- `memory://conversation/{id}`
-- `memory://search/{query}`
-- `memory://timeline/{day}`
-- `memory://health`
-
-Prompts provide client guidance:
-
-- `save_conversation`: validate, insert, retrieve, and confirm a conversation.
-- `search_memory`: call `memory_search` with stable defaults.
-- `ask_memory`: call `memory_ask` with a valid integer `top_k`.
-- `summarize_conversation`: retrieve then summarize a stored conversation.
-- `create_handoff`: validate and save cited unfinished work through the normal
-  memory insert path.
-- `resume_handoff`: search only handoffs, retrieve the selected evidence, and
-  return a compact next-action orientation.
+The public MCP server does not expose resources, resource templates, or prompts.
+Clients use the `memory_save` and `memory_ask` tools directly; operators use the
+HTTP health and operator surfaces for diagnostics.
 
 ## HTTP Agent Surface
 
@@ -670,8 +655,8 @@ provider, dimension, or model options, existing persistent vectors must be
 reindexed or isolated in a separate namespace/index before mixed retrieval is
 trusted.
 
-Agents can inspect `memory://health` or API health behavior when available, but storage provider
-details should only inform diagnostics, not payload shape.
+Agents can inspect `/health` or `/ready` through HTTP when available, but storage
+provider details should only inform diagnostics, not payload shape.
 
 Dry-run mode may skip writes while preserving response shape. Degraded mode can indicate vector
 fallback to in-memory storage when explicitly allowed by config.

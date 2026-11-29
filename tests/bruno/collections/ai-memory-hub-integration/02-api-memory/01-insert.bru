@@ -1,5 +1,5 @@
 meta {
-  name: API insert memory
+  name: API save memory
   type: http
   seq: 10
   tags: [
@@ -9,7 +9,7 @@ meta {
 }
 
 post {
-  url: {{base_url}}/memory/insert
+  url: {{base_url}}/memory/save
   body: json
   auth: none
 }
@@ -46,11 +46,11 @@ assert {
 }
 
 tests {
-  test("api insert succeeds", function() {
+  test("api save succeeds", function() {
     expect(res.status).to.equal(200);
     expect(res.body.status).to.equal("ok");
     expect(res.body.id).to.be.a("string");
-    expect(res.body.embedded_chunks).to.be.greaterThan(0);
+    expect(res.body.outcome).to.be.a("string");
   });
   bru.setVar("api_memory_id", res.body.id);
 }

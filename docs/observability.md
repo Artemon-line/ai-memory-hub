@@ -11,7 +11,7 @@ default.
 | Log formats | Text and JSON logs with configurable level and access logging. |
 | Correlation | Request IDs for HTTP requests and correlation IDs for MCP tool calls where clients provide them. |
 | Trace context | Trace and span IDs are included in logs when OpenTelemetry tracing is active. |
-| Health | `/health`, `/ready`, CLI health, and `memory://health` surfaces. |
+| Health | `/health`, `/ready`, and CLI health surfaces. |
 | Runtime summary | `/observability` returns redacted runtime and telemetry configuration. |
 | Tracing | Optional OpenTelemetry setup with FastAPI, HTTP client, requests, and PostgreSQL DB-API instrumentation. |
 | Metrics | API/MCP outcome and latency metrics, health metrics, provider failure counts, vector row gauges, fallback state, and local-stack Postgres exporter metrics. |
