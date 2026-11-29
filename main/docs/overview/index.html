@@ -2867,17 +2867,8 @@ through provider discovery/JWKS and advertises the external issuer to MCP
 clients; see <a href="../external_oidc/">External OIDC and Keycloak</a>.</p>
 <p>Core tools:</p>
 <ul>
-<li><code>memory_validate(conversation_json)</code></li>
-<li><code>memory_insert(conversation_json)</code></li>
-<li><code>memory_search(query, top_k=5, limit, cursor, result_mode="chunks", response_format="concise", source, date_from, date_to, tags, thread_id, handoff_only=false)</code></li>
-<li><code>memory_retrieve(id, response_format="concise", project_id, memory_status)</code></li>
+<li><code>memory_save(conversation_json, project_id=None)</code></li>
 <li><code>memory_ask(question, top_k=5, max_context_tokens=None, result_mode="chunks", response_format="concise", source, date_from, date_to, tags, thread_id, handoff_only=false, project_id)</code></li>
-<li><code>memory_fact_search(query=None, subject=None, predicate=None, include_superseded=False, response_format="concise", limit=None, source, date_from, date_to, confidence, status, source_quality, save_intent, save_intent_source, freshness_from, freshness_to, project_id)</code></li>
-<li><code>memory_profile_get(subject="user", predicate, response_format="concise", limit=None, source, date_from, date_to, confidence, status, source_quality, save_intent, save_intent_source, freshness_from, freshness_to, project_id)</code></li>
-<li><code>memory_fact_supersede(fact_id, superseded_by)</code></li>
-<li><code>memory_project_list()</code></li>
-<li><code>memory_project_default_get()</code></li>
-<li><code>memory_project_get(project_id)</code></li>
 </ul>
 <p><code>memory_profile_get</code> returns <code>facts</code> plus a <code>summary</code> object. Its default
 concise projection keeps canonical direct-user and user-correction facts; use
@@ -2888,27 +2879,10 @@ filters, and compact fact provenance. Insert also generates conversation, topic,
 and project summaries from stored message text. Generated summaries are stored
 separately from raw chunks and normalized facts; the conversation summary is
 returned as <code>metadata.generated_summary</code> on search and retrieve responses.</p>
-<p><code>memory_insert</code> accepts one complete conversation object. There is intentionally
-no bulk MCP insert tool. Clients may include a short <code>metadata.summary</code>, but
+<p><code>memory_save</code> accepts one complete conversation object. There is intentionally
+no bulk MCP save tool. Clients may include a short <code>metadata.summary</code>, but
 must still send the complete <code>messages</code> list.</p>
-<p>Resources:</p>
-<ul>
-<li><code>memory://conversation/example</code></li>
-</ul>
-<p>Templates:</p>
-<ul>
-<li><code>memory://conversation/{id}</code></li>
-<li><code>memory://search/{query}</code></li>
-<li><code>memory://timeline/{day}</code></li>
-<li><code>memory://health</code></li>
-</ul>
-<p>Prompts:</p>
-<ul>
-<li><code>save_conversation</code></li>
-<li><code>search_memory</code></li>
-<li><code>ask_memory</code></li>
-<li><code>summarize_conversation</code></li>
-</ul>
+<p>The public MCP server exposes no resources, resource templates, or prompts.</p>
 <h2 id="mcp-session-flow">MCP Session Flow</h2>
 <p>Initialize:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-i<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/mcp/<span class="w"> </span><span class="se">\</span>
@@ -3399,9 +3373,6 @@ available in <code>example.config.yaml</code>.</p>
 <span class="w">  </span><span class="nt">mcp</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">  </span><span class="nt">api</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 
-<span class="nt">mcp</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">tool_profile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">advanced</span>
-
 <span class="nt">paths</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">data_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">./data</span>
 <span class="w">  </span><span class="nt">logs_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">./logs</span>
@@ -3412,13 +3383,9 @@ available in <code>example.config.yaml</code>.</p>
 <span class="w">  </span><span class="nt">max_batch_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">128</span>
 <span class="w">  </span><span class="nt">max_batch_input_bytes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1000000</span>
 </code></pre></div>
-<p><code>mcp.tool_profile</code> defaults to <code>advanced</code>, which exposes every current MCP tool. Set it
-to <code>simple</code> to preview a two-tool surface containing only <code>memory_save</code> and
-<code>memory_ask</code>. The save operation is a first-class adapter over the existing ingestion
-internals and returns a bounded canonical receipt rather than creating another storage
-path. This setting filters MCP tool registration only; it
-does not disable HTTP endpoints or remove the specialized internal implementations
-used by ask. Invalid profile names fail configuration validation.</p>
+<p>The MCP surface is fixed at <code>memory_save</code> and <code>memory_ask</code>. The save operation reuses
+the ingestion internals and returns a bounded canonical receipt; ask continues to use
+the specialized internal retrieval implementations.</p>
 <p><code>max_batch_size</code> and <code>max_batch_input_bytes</code> bound each HTTP embedding request
 by input count and serialized UTF-8 JSON input-array bytes. Ingestion processes
 the batches in source order and does not write any vectors until every batch

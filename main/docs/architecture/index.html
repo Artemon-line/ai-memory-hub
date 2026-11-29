@@ -1713,19 +1713,9 @@ are ignored without blocking deterministic ingestion.</p>
 <h2 id="interfaces">Interfaces</h2>
 <p>HTTP API:</p>
 <ul>
-<li><code>POST /memory/insert</code></li>
-<li><code>POST /memory/import</code></li>
-<li><code>POST /memory/search</code></li>
-<li><code>POST /memory/retrieve</code></li>
+<li><code>POST /memory/save</code></li>
 <li><code>POST /memory/ask</code></li>
-<li><code>POST /memory/facts/search</code></li>
-<li><code>POST /memory/profile/get</code></li>
-<li><code>POST /memory/facts/supersede</code></li>
-<li><code>POST /memory/pending/approve</code></li>
-<li><code>POST /memory/pending/reject</code></li>
-<li><code>GET /memory/projects</code></li>
-<li><code>GET /memory/projects/default</code></li>
-<li><code>GET /memory/projects/{project_id}</code></li>
+<li>Operator-only import, review, and project administration under <code>/operator/memory/*</code></li>
 <li><code>GET /health</code></li>
 <li><code>GET /ready</code></li>
 <li><code>GET /observability</code></li>
@@ -1736,36 +1726,10 @@ are ignored without blocking deterministic ingestion.</p>
 </ul>
 <p>MCP tools:</p>
 <ul>
-<li><code>memory_validate</code></li>
-<li><code>memory_insert</code></li>
-<li><code>memory_search</code></li>
-<li><code>memory_retrieve</code></li>
+<li><code>memory_save</code></li>
 <li><code>memory_ask</code></li>
-<li><code>memory_fact_search</code></li>
-<li><code>memory_profile_get</code></li>
-<li><code>memory_lookup</code></li>
-<li><code>memory_fact_supersede</code></li>
-<li><code>memory_pending_approve</code></li>
-<li><code>memory_pending_reject</code></li>
-<li><code>memory_project_list</code></li>
-<li><code>memory_project_default_get</code></li>
-<li><code>memory_project_get</code></li>
 </ul>
-<p>MCP resources:</p>
-<ul>
-<li><code>memory://conversation/example</code></li>
-<li><code>memory://conversation/{id}</code></li>
-<li><code>memory://search/{query}</code></li>
-<li><code>memory://timeline/{day}</code></li>
-<li><code>memory://health</code></li>
-</ul>
-<p>MCP prompts:</p>
-<ul>
-<li><code>save_conversation</code></li>
-<li><code>search_memory</code></li>
-<li><code>ask_memory</code></li>
-<li><code>summarize_conversation</code></li>
-</ul>
+<p>MCP resources and prompts are intentionally not registered.</p>
 <p>MCP tool responses use a stable envelope with <code>status</code>, <code>id</code>, <code>results</code>, <code>cursor</code>, <code>error_code</code>, and <code>error_message</code>, plus tool-specific fields.</p>
 <h2 id="retrieval-and-ask">Retrieval And Ask</h2>
 <p>Implemented retrieval flow:</p>
@@ -1931,17 +1895,12 @@ examples use provider-local Containerfiles when extra SDKs are required.</p>
 <span class="nt">interfaces</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">mcp</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">  </span><span class="nt">api</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-
-<span class="nt">mcp</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">tool_profile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">advanced</span>
 </code></pre></div>
 <p>See <code>project_status.md</code> for the current implementation classification and
 <code>plans.md</code> for the issue-backed planning policy.</p>
-<p>The <code>advanced</code> MCP tool profile is the default and preserves the complete current tool
-surface. The opt-in <code>simple</code> preview registers only <code>memory_save</code> and <code>memory_ask</code>.
-<code>memory_save</code> is a first-class adapter over the existing ingestion internals and returns
-a bounded canonical save receipt, so it does not create a second storage path. The
-profile does not delete internal search, retrieval, fact, or profile capabilities.</p>
+<p>The MCP surface is fixed at <code>memory_save</code> and <code>memory_ask</code>. Internal search,
+retrieval, fact, and profile capabilities remain implementation details used by ask
+and operator workflows.</p>
 
 
 

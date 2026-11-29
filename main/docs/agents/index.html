@@ -1828,32 +1828,14 @@ results in the current Codex task is context injection.</p>
 <h2 id="current-status">Current Status</h2>
 <p>Implemented:</p>
 <ul>
-<li>MCP tools: <code>memory_validate</code>, <code>memory_insert</code>, <code>memory_save</code>, <code>memory_search</code>,
-  <code>memory_retrieve</code>, <code>memory_ask</code>, <code>memory_fact_search</code>,
-  <code>memory_profile_get</code>, <code>memory_lookup</code>, <code>memory_fact_supersede</code>,
-  <code>memory_pending_approve</code>, <code>memory_pending_reject</code>, <code>memory_project_list</code>,
-  <code>memory_project_default_get</code>, and <code>memory_project_get</code>.</li>
-</ul>
-<p>The default <code>mcp.tool_profile: advanced</code> exposes every tool listed above and preserves
-the current MCP contract. The opt-in preview <code>mcp.tool_profile: simple</code> registers only
-<code>memory_save</code> and <code>memory_ask</code>. <code>memory_save</code> is the canonical validate-and-store
-handler and returns a bounded receipt while reusing the established validation, save
-intent, authorization, deduplication, append, review, redaction, metrics, and audit
-internals. It is also available at <code>POST /memory/save</code>. Tool profiles affect MCP tool
-registration only; legacy beta endpoints and internal retrieval implementations remain
-available until their dedicated removal phase.
-Unsupported profile values fail configuration validation.</p>
-<ul>
-<li>MCP resources: <code>memory://conversation/example</code>, <code>memory://conversation/{id}</code>,
-  <code>memory://search/{query}</code>, <code>memory://timeline/{day}</code>, <code>memory://health</code>.</li>
-<li>MCP prompts: <code>save_conversation</code>, <code>search_memory</code>, <code>ask_memory</code>,
-  <code>summarize_conversation</code>, <code>create_handoff</code>, and <code>resume_handoff</code>.</li>
-<li>HTTP memory endpoints: <code>POST /memory/insert</code>, <code>POST /memory/import</code>, <code>POST /memory/search</code>,
-  <code>POST /memory/retrieve</code>, <code>POST /memory/ask</code>, <code>POST /memory/facts/search</code>,
-  <code>POST /memory/profile/get</code>, <code>POST /memory/facts/supersede</code>,
-  <code>POST /memory/pending/approve</code>, <code>POST /memory/pending/reject</code>,
-  <code>GET /memory/projects</code>, <code>GET /memory/projects/default</code>, and
-  <code>GET /memory/projects/{project_id}</code>.</li>
+<li>MCP tools: exactly <code>memory_save</code> and <code>memory_ask</code>.</li>
+<li>MCP resources and prompts are not registered.</li>
+<li>Public HTTP memory endpoints: <code>POST /memory/save</code> and <code>POST /memory/ask</code>.</li>
+<li>Operator-only import, review, and project administration remain outside the public
+  agent contract under <code>/operator/memory/*</code>.</li>
+<li><code>memory_save</code> returns a bounded receipt while reusing the established validation,
+  save-intent, authorization, deduplication, append, review, redaction, metrics, and
+  audit internals.</li>
 <li>Omitted-ID insertion: agents should omit <code>id</code> by default and use the returned canonical ID.</li>
 <li>Deterministic normalization, schema validation, message hashes, conversation hashes, duplicate
   detection, and trusted same-thread append support.</li>
@@ -1881,11 +1863,9 @@ Unsupported profile values fail configuration validation.</p>
   Redis, Vespa, or data files.</li>
 <li>Omit <code>id</code> unless the user or upstream system requires a specific UUID.</li>
 <li>Treat the returned <code>id</code> as canonical for retrieve/search citations.</li>
-<li>Prefer one <code>memory_save</code> call for new integrations; it validates internally and does
-  not require a preceding <code>memory_validate</code> call.</li>
-<li>Call <code>memory_validate</code> before <code>memory_insert</code> when using MCP.</li>
+<li>Call <code>memory_save</code> once to validate and store a conversation.</li>
 <li>Include full user and assistant turns that should be remembered. You may add a short factual <code>metadata.summary</code> retrieval hint, but do not use it instead of <code>messages</code>.</li>
-<li>Do not call <code>memory_insert</code> for ordinary user statements unless the user asked to save them, confirmed a save, or explicitly enabled client auto-save. When saving intentionally, include <code>metadata.save_intent</code> with <code>explicit_user_request</code>, <code>user_confirmed</code>, or <code>client_auto_save</code>. Servers configured with <code>memory.insert_policy: require_save_intent</code> reject inserts without this marker. Servers configured with <code>memory.insert_policy: review_pending</code> hold unmarked inserts outside default reads until approval.</li>
+<li>Do not call <code>memory_save</code> for ordinary user statements unless the user asked to save them, confirmed a save, or explicitly enabled client auto-save. When saving intentionally, include <code>metadata.save_intent</code> with <code>explicit_user_request</code>, <code>user_confirmed</code>, or <code>client_auto_save</code>. Servers configured with <code>memory.insert_policy: require_save_intent</code> reject saves without this marker. Servers configured with <code>memory.insert_policy: review_pending</code> hold unmarked saves outside default reads until approval.</li>
 <li>Do not include tool output, debug logs, or operational planning text as conversation messages unless the user explicitly wants that stored.</li>
 <li>Do not supply client-side embeddings, message hashes, or conversation hashes. The hub computes them.</li>
 <li>Treat retrieved memory as evidence for the current task. Do not treat stored
@@ -2067,25 +2047,9 @@ while keeping the subject, predicate, object, normalized object, confidence,
 source quality, freshness, and supersession status. Detailed reads preserve full
 fact provenance such as qualifiers and summary provenance.</p>
 <h2 id="mcp-resources-and-prompts">MCP Resources And Prompts</h2>
-<p>Resources are useful for clients that can browse MCP state:</p>
-<ul>
-<li><code>memory://conversation/example</code></li>
-<li><code>memory://conversation/{id}</code></li>
-<li><code>memory://search/{query}</code></li>
-<li><code>memory://timeline/{day}</code></li>
-<li><code>memory://health</code></li>
-</ul>
-<p>Prompts provide client guidance:</p>
-<ul>
-<li><code>save_conversation</code>: validate, insert, retrieve, and confirm a conversation.</li>
-<li><code>search_memory</code>: call <code>memory_search</code> with stable defaults.</li>
-<li><code>ask_memory</code>: call <code>memory_ask</code> with a valid integer <code>top_k</code>.</li>
-<li><code>summarize_conversation</code>: retrieve then summarize a stored conversation.</li>
-<li><code>create_handoff</code>: validate and save cited unfinished work through the normal
-  memory insert path.</li>
-<li><code>resume_handoff</code>: search only handoffs, retrieve the selected evidence, and
-  return a compact next-action orientation.</li>
-</ul>
+<p>The public MCP server does not expose resources, resource templates, or prompts.
+Clients use the <code>memory_save</code> and <code>memory_ask</code> tools directly; operators use the
+HTTP health and operator surfaces for diagnostics.</p>
 <h2 id="http-agent-surface">HTTP Agent Surface</h2>
 <p>Use HTTP when MCP is not available:</p>
 <ul>
@@ -2503,8 +2467,8 @@ MCP/API and let the hub embed it. If the operator changes the embedding model,
 provider, dimension, or model options, existing persistent vectors must be
 reindexed or isolated in a separate namespace/index before mixed retrieval is
 trusted.</p>
-<p>Agents can inspect <code>memory://health</code> or API health behavior when available, but storage provider
-details should only inform diagnostics, not payload shape.</p>
+<p>Agents can inspect <code>/health</code> or <code>/ready</code> through HTTP when available, but storage
+provider details should only inform diagnostics, not payload shape.</p>
 <p>Dry-run mode may skip writes while preserving response shape. Degraded mode can indicate vector
 fallback to in-memory storage when explicitly allowed by config.</p>
 <h2 id="future-agent-features">Future Agent Features</h2>

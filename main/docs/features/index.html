@@ -1606,18 +1606,8 @@ distance modes, fallback behavior, health state, and secret redaction.</p>
 </ul>
 <h2 id="shipped-http-surface">Shipped HTTP Surface</h2>
 <ul>
-<li><code>POST /memory/insert</code></li>
-<li><code>POST /memory/search</code></li>
-<li><code>POST /memory/retrieve</code></li>
+<li><code>POST /memory/save</code></li>
 <li><code>POST /memory/ask</code></li>
-<li><code>POST /memory/facts/search</code></li>
-<li><code>POST /memory/profile/get</code></li>
-<li><code>POST /memory/facts/supersede</code></li>
-<li><code>POST /memory/pending/approve</code></li>
-<li><code>POST /memory/pending/reject</code></li>
-<li><code>GET /memory/projects</code></li>
-<li><code>GET /memory/projects/default</code></li>
-<li><code>GET /memory/projects/{project_id}</code></li>
 <li><code>GET /health</code></li>
 <li><code>GET /ready</code></li>
 <li><code>GET /observability</code></li>
@@ -1628,19 +1618,8 @@ distance modes, fallback behavior, health state, and secret redaction.</p>
 </ul>
 <h2 id="shipped-mcp-tool-surface">Shipped MCP Tool Surface</h2>
 <ul>
-<li><code>memory_validate</code></li>
-<li><code>memory_insert</code></li>
-<li><code>memory_search</code></li>
-<li><code>memory_retrieve</code></li>
+<li><code>memory_save</code></li>
 <li><code>memory_ask</code></li>
-<li><code>memory_fact_search</code></li>
-<li><code>memory_profile_get</code></li>
-<li><code>memory_fact_supersede</code></li>
-<li><code>memory_pending_approve</code></li>
-<li><code>memory_pending_reject</code></li>
-<li><code>memory_project_list</code></li>
-<li><code>memory_project_default_get</code></li>
-<li><code>memory_project_get</code></li>
 </ul>
 <h2 id="observability">Observability</h2>
 <p>The service now has a practical local observability baseline:</p>

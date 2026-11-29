@@ -1871,21 +1871,13 @@ uv<span class="w"> </span>sync<span class="w"> </span>--dev
 <p>MCP endpoint:</p>
 <div class="highlight"><pre><span></span><code>http://127.0.0.1:8000/mcp/
 </code></pre></div>
-<p>MCP exposes the full current tool set by default. To preview the smaller agent-facing
-surface, set <code>mcp.tool_profile</code> in <code>config.yaml</code>:</p>
-<div class="highlight"><pre><span></span><code><span class="nt">mcp</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">tool_profile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">advanced</span><span class="w"> </span><span class="c1"># Default; exposes every current MCP tool.</span>
-</code></pre></div>
-<div class="highlight"><pre><span></span><code><span class="nt">mcp</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">tool_profile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">simple</span><span class="w"> </span><span class="c1"># Opt-in preview; exposes only memory_save and memory_ask.</span>
-</code></pre></div>
-<p><code>memory_save</code> is the canonical validate-and-store operation. It uses the existing
+<p>MCP exposes exactly <code>memory_save</code> and <code>memory_ask</code>. <code>memory_save</code> is the canonical
+validate-and-store operation. It uses the existing
 ingestion internals for save intent, authorization, deduplication, append repair,
 review routing, redaction, metrics, and auditing, and returns a compact receipt with
 the canonical ID, outcome, appended-message count, and review state. It is also
-available at <code>POST /memory/save</code>. The <code>simple</code> profile changes only MCP tool
-registration; legacy beta operations remain available until the contract-removal
-phase. Unknown profile values fail configuration validation.</p>
+available at <code>POST /memory/save</code>; <code>memory_ask</code> is available at <code>POST /memory/ask</code>.
+There is no compatibility profile or legacy public memory route alias.</p>
 <p>For user-facing MCP setup, use the local stack example with
 <code>api.auth: oauth_resource_server</code> and open <code>/connect</code>. The Connect UI shows the
 active MCP URL, configured passport providers, sign-in status, short-lived hub
