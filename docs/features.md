@@ -8,23 +8,25 @@ inventory for GitHub Pages readers.
 
 | Area | Available now | Where to start |
 | --- | --- | --- |
-| HTTP API | Memory insert, search, retrieve, ask, fact search, profile, fact supersession, review, project, health, readiness, observability, and OAuth metadata/routes. | [Technical overview](overview.md) |
-| MCP server | Memory validate, insert, search, retrieve, ask, fact, profile, review, and project tools plus health/search/timeline-style resources. | [Agent integration](agents.md) |
+| Public HTTP API | `POST /memory/save` and `POST /memory/ask`, plus health, readiness, observability, and OAuth infrastructure. | [Technical overview](overview.md) |
+| MCP server | Exactly `memory_save` and `memory_ask`; no public MCP resources, prompts, or legacy tool profile. | [Agent integration](agents.md) |
+| Operator workflows | Connect UI and CLI imports, review, project administration, and diagnostic reads under `/operator/memory/*`. | [Import conversations](importing_conversations.md) |
 | CLI | `aim ingest`, `aim search`, `aim retrieve`, `aim ask`, `aim serve`, `aim health`, config inspection, and storage checks. | [Technical overview](overview.md#cli) |
 | Containers | Non-root container image, readiness and liveness checks, and provider-specific compose examples. | [Storage provider examples](storage_provider_examples.md) |
 | Docs site | GitHub Pages build through MkDocs Material. | [Documentation and planning](plans.md) |
 
 ## Memory Capabilities
 
-- Schema-validated conversation ingestion from HTTP, MCP, and CLI entrypoints.
+- Schema-validated conversation ingestion through public save operations and
+  explicit operator/CLI import entrypoints.
 - Deterministic normalization, message chunking, deduplication, and content hash
   handling.
 - Append-only accepted memory history for `v1.0.0-beta`; destructive memory
   update/delete endpoints and MCP tools are not part of the beta surface.
-- Semantic search over chunked memories with stable API and MCP response shapes.
-- Conversation retrieval by memory ID.
-- Question answering over retrieved memories with citations, confidence, and
-  provenance-oriented metadata.
+- Semantic search and exact retrieval remain internal strategies selected by
+  `memory_ask` rather than separate public operations.
+- Question answering over retrieved memories with bounded citations,
+  confidence, interpreted scope, and provenance-oriented metadata.
 - Profile and project fact extraction paths for direct recall.
 - Sensitive-content quarantine for likely secrets and high-confidence PII before
   default recall, fact extraction, profile reads, or vector indexing.

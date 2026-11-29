@@ -290,7 +290,7 @@ test("import client uses the existing multipart contract with bearer auth", asyn
     ["parser", "codex-rollout-jsonl"],
     ["file", file],
   ]);
-  assert.equal(requests[0].url, "/memory/import");
+  assert.equal(requests[0].url, "/operator/memory/import");
   assert.equal(requests[0].options.method, "POST");
   assert.equal(requests[0].options.headers.Authorization, "Bearer private-bearer-token");
   assert.equal(requests[0].options.headers[CSRF_HEADER], undefined);

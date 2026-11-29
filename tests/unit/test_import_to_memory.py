@@ -117,7 +117,7 @@ def test_upload_uses_bearer_multipart_and_returns_bounded_receipt(
     receipt = import_to_memory.bounded_receipt(result)
 
     request = captured["request"]
-    assert request.full_url == "http://127.0.0.1:8000/memory/import"
+    assert request.full_url == "http://127.0.0.1:8000/operator/memory/import"
     assert request.headers["Authorization"] == "Bearer secret-token"
     assert b'filename="session.json"' in request.data
     assert b'name="parser"\r\n\r\nmanual' in request.data
@@ -142,7 +142,7 @@ def test_http_failure_is_bounded_and_does_not_print_token_or_file(
     def fake_urlopen(_request, *, timeout):  # type: ignore[no-untyped-def]
         del timeout
         raise urllib.error.HTTPError(
-            "http://hub/memory/import",
+            "http://hub/operator/memory/import",
             400,
             "bad request",
             {},

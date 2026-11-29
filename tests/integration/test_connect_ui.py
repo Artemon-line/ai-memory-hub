@@ -518,6 +518,8 @@ def test_connect_routes_are_public_secret_free_and_use_configured_mcp_url(
     assert "findSignatureMatches" in source_signatures.text
     assert "ImportSourceDetector" in source_detector.text
     assert "detectImportSource" in source_suggestions.text
+    assert 'fetchImpl("/operator/memory/import"' in import_script.text
+    assert 'fetchImpl("/memory/import"' not in import_script.text
     assert 'action="/operator/memory/import"' not in import_page.text
     assert 'value="codex-rollout-jsonl"' in import_page.text
     assert 'value="manual"' in import_page.text

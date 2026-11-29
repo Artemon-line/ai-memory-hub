@@ -83,7 +83,7 @@
       const headers = {};
       if (token) headers.Authorization = `Bearer ${token}`;
       else if (csrfToken) headers[CSRF_HEADER] = csrfToken;
-      return this.fetchImpl("/memory/import", {
+      return this.fetchImpl("/operator/memory/import", {
         method: "POST",
         body,
         headers,

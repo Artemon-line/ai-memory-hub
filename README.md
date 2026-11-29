@@ -18,13 +18,13 @@ Local-first memory for AI agents.
 
 `ai-memory-hub` gives Codex, OpenCode, Claude, Copilot, Gemini, Pi, Hermes, and
 other agent clients a shared memory backend through MCP and HTTP. Import completed
-conversations without spending model-context tokens, then search, retrieve, ask,
+conversations without spending model-context tokens, then ask grounded questions
 and resume work from any compatible client.
 
 ```text
  Agent session files          MCP clients             HTTP / Connect UI
- Codex, Claude, Copilot,   memory_save / ask /       explicit imports and
- Pi, OpenCode, Gemini...   search / handoffs         application clients
+ Codex, Claude, Copilot,   memory_save /             explicit imports and
+ Pi, OpenCode, Gemini...   memory_ask                application clients
           |                       |                         |
           +-----------------------+-------------------------+
                                   |
@@ -66,7 +66,7 @@ It is built for:
 - Zero-token transport of completed sessions from supported agent harnesses
 - Cross-client handoff between agent tools
 - Local-first project and profile memory
-- MCP-native save, search, ask, and handoff workflows
+- MCP-native save and ask workflows, including cited handoff recall
 - Deterministic import, ingestion, reconciliation, and retrieval boundaries
 - SQLite/LanceDB by default, with optional Postgres, MongoDB, and vector-store providers
 - Bring-your-own embedding model, local or hosted
@@ -223,10 +223,10 @@ Start the API and MCP server:
 uv run aim serve --host 127.0.0.1 --port 8000
 ```
 
-Insert a memory:
+Save a memory:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/memory/insert \
+curl -X POST http://127.0.0.1:8000/memory/save \
   -H "Content-Type: application/json" \
   -d '{
     "source": "codex",
@@ -234,7 +234,10 @@ curl -X POST http://127.0.0.1:8000/memory/insert \
       {"role": "user", "text": "Remember that I prefer local-first tools."},
       {"role": "assistant", "text": "Stored."}
     ],
-    "metadata": {"tags": ["preferences"]}
+    "metadata": {
+      "tags": ["preferences"],
+      "save_intent": "explicit_user_request"
+    }
   }'
 ```
 
@@ -305,7 +308,7 @@ asking the hub to guess from a filename:
 ```bash
 uv run aim import codex-rollout-jsonl /path/to/rollout.jsonl --json
 
-curl -fsS -X POST http://127.0.0.1:8000/memory/import \
+curl -fsS -X POST http://127.0.0.1:8000/operator/memory/import \
   -H "Authorization: Bearer $MEMORY_API_TOKEN" \
   -F "parser=codex-rollout-jsonl" \
   -F "file=@/path/to/rollout.jsonl;type=application/x-ndjson"
@@ -413,7 +416,7 @@ Typical use cases:
   decision and next action.
 - Create a reviewable checkpoint before changing models, machines, or providers.
 
-See [Agent Integration](docs/agents.md#durable-cross-client-handoffs) for the
+See [Agent Integration](docs/agents.md#memory_ask) for the
 token model, implementation diagram, and comparison with popular agent-runtime
 handoff patterns.
 

@@ -27,6 +27,10 @@ The MCP client owns sign-in, reauthentication, and token storage:
 - Clients should use the MCP OAuth metadata and authorization flow when auth is
   needed.
 
+Connected agents see exactly two memory tools: `memory_save` and `memory_ask`.
+The importer is an explicit operator workflow and posts selected files to
+`/operator/memory/import`; it is not advertised as an agent memory tool.
+
 </section>
 <section class="amh-connect-card">
 <h3>Protected resource</h3>
