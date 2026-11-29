@@ -17,7 +17,7 @@ def test_readme_quick_start_has_source_and_docker_paths() -> None:
     assert "git clone https://github.com/Artemon-line/ai-memory-hub.git" in readme
     assert "uv sync --dev" in readme
     assert "uv run aim serve --host 127.0.0.1 --port 8000" in readme
-    assert "curl -X POST http://127.0.0.1:8000/memory/insert" in readme
+    assert "curl -X POST http://127.0.0.1:8000/memory/save" in readme
     assert "docker build -t ai-memory-hub:local -f Containerfile ." in readme
     assert "docker run --rm -p 127.0.0.1:8000:8000 ai-memory-hub:local" in readme
     assert "cd examples/local-stack" in readme

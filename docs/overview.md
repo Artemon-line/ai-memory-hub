@@ -51,7 +51,7 @@ Captured Conversation JSON
   -> Chunk Messages or Token Windows
   -> Embed Chunks
   -> Store Metadata + Vectors
-  -> Search / Retrieve / Ask
+  -> Answer through memory_ask
 ```
 
 The hub expects structured conversation JSON. Capture/import adapters convert
@@ -59,25 +59,23 @@ supported external formats into that shared schema before using the same hub
 ingestion path. Manual speaker-labelled transcripts are supported;
 export-specific capture/import adapters are tracked in the roadmap. Browser
 extension capture is supported as a separate extension-repo workflow that posts
-normalized web chat payloads to the existing insert API. Remaining capture
+normalized web chat payloads to the canonical save API. Remaining capture
 compatibility work is tracked in the [roadmap](roadmap.md).
 
 ## API Endpoints
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `POST` | `/memory/insert` | Validate and store a conversation |
-| `POST` | `/memory/import` | Parse and store an uploaded external conversation export |
-| `POST` | `/memory/search` | Return ranked semantic matches |
-| `POST` | `/memory/retrieve` | Retrieve a stored conversation by ID |
-| `POST` | `/memory/ask` | Build an answer from retrieved memory or facts |
-| `POST` | `/memory/facts/search` | Search normalized facts |
-| `POST` | `/memory/profile/get` | Return profile facts and a compact fact-based summary for a subject |
-| `POST` | `/memory/facts/supersede` | Mark a fact as superseded |
+| `POST` | `/memory/save` | Validate and store one complete memory event |
+| `POST` | `/memory/ask` | Answer every read intent with bounded cited evidence |
 | `GET` | `/health` | Liveness endpoint with redacted runtime health |
 | `GET` | `/ready` | Readiness endpoint for container orchestration |
 
-## Insert Payload
+Explicit imports, review, project administration, and diagnostic reads are
+operator workflows under `/operator/memory/*` or local CLI commands. They are
+not alternate agent-facing memory operations.
+
+## Save Payload
 
 If backend-generated IDs are enabled, omit `id` and let the server assign the
 canonical UUID. When the backend requires caller-supplied IDs, include an `id`:
@@ -94,7 +92,8 @@ canonical UUID. When the backend requires caller-supplied IDs, include an `id`:
   "metadata": {
     "imported_at": "2026-05-17T00:00:00Z",
     "summary": "User asked the assistant to remember a preference.",
-    "tags": ["preferences"]
+    "tags": ["preferences"],
+    "save_intent": "explicit_user_request"
   }
 }
 ```
@@ -105,11 +104,11 @@ raw `messages` and normalized facts remain the source of truth for answers and
 citations. The server also writes deterministic generated summaries for each
 conversation, its topics, and its project. Generated summaries are persisted
 separately from raw messages and facts; conversation summaries are exposed back
-under `metadata.generated_summary` for search, retrieve, and CLI display.
+under `metadata.generated_summary` in detailed answers and CLI display.
 The server also writes deterministic `metadata.auto_tags` and
 `metadata.tag_sources` from source, topics, entities, and fact predicates.
 Manual `metadata.tags` remain authoritative and are not overwritten.
-Search and ask `tags` filters match only explicit `metadata.tags`; generated
+Ask `tags` filters match only explicit `metadata.tags`; generated
 `auto_tags` support ranking and inspection, but are not filter values.
 For continuing source threads, clients may send `metadata.upstream_thread_id`
 or `metadata.thread_id`. The server preserves upstream IDs, derives
@@ -119,28 +118,24 @@ conversation UUID references.
 `metadata.save_intent` declares why a client is saving a conversation. Accepted
 values are `explicit_user_request`, `user_confirmed`, and `client_auto_save`.
 When `memory.insert_policy: require_save_intent` is configured, API and MCP
-inserts without an accepted marker are rejected before storage, vector indexing,
+saves without an accepted marker are rejected before storage, vector indexing,
 or fact extraction. When `memory.insert_policy: review_pending` is configured,
-unmarked inserts are stored with `metadata.memory_status: pending_review` and
-excluded from default retrieve, search, ask, fact, and profile reads until
-approved through `/memory/pending/approve` or the `memory_pending_approve` MCP
-tool. `/memory/pending/reject` and `memory_pending_reject` mark pending inserts
-as rejected.
+unmarked saves are stored with `metadata.memory_status: pending_review` and
+excluded from default answers until an authenticated operator approves or
+rejects them.
 
-Conversation read operations accept `memory_status` to intentionally inspect
-review states. The default is `active`. Use `pending_review`, `rejected`, or
-`all` with `/memory/search`, `/memory/retrieve`, `/memory/ask`,
-`memory_search`, `memory_retrieve`, or `memory_ask` when reviewing held or
-rejected inserts.
+The default read state is `active`. Authorized operators can intentionally
+inspect held or rejected memories through the operator surface.
 
-Store one complete conversation per insert. Do not split one thread into
+Store one complete conversation per save. Do not split one thread into
 multiple batch items. If an importer has many independent source conversations,
-it should call the existing single insert path once per source conversation while
+it should use the ingestion path once per source conversation while
 preserving each original thread/session boundary.
 
-## Search Result Shape
+## Internal Retrieval Shape
 
-`/memory/search` returns ranked chunk matches in `results`. Each result includes:
+The internal retrieval engine returns ranked chunk matches in `results`. The
+hub uses this shape to construct cited `memory_ask` responses. Each result includes:
 
 - `id`: canonical conversation ID
 - `score`: the source provider's vector distance, retained for compatibility;
@@ -152,20 +147,19 @@ preserving each original thread/session boundary.
 - `conversation_score`: best score for that conversation among retrieved chunks
 - `conversation_match_count`: number of retrieved chunks from that conversation
 
-Search applies conservative conversation grouping before trimming to `top_k`, so
+Retrieval applies conservative conversation grouping before trimming to `top_k`, so
 closely matched chunks from the same conversation can surface together without
 hiding strong unrelated matches.
 Use `result_mode=threads` to group matching conversations by `metadata.thread_id`.
 
-To save unfinished work for later, insert it as a normal memory with an RFC 3339
-`metadata.handoff_at` timestamp. Search or ask with `handoff_only=true` to limit
+To save unfinished work for later, save it as a normal memory with an RFC 3339
+`metadata.handoff_at` timestamp. Ask with `handoff_only=true` to limit
 retrieval to these handoff-marked memories. Handoffs therefore use the same
 storage, indexing, permissions, and retrieval path as every other memory.
 
-MCP `memory_search` adds a `response_format` enum. The default,
-`response_format="concise"`, returns each row as matched chunk fields plus a
-small `citation` object with conversation ID, source, title, timestamp,
-thread ID, and generated summary text when available:
+Detailed ask evidence can include matched chunk fields plus a small `citation`
+object with conversation ID, source, title, timestamp, thread ID, and generated
+summary text when available:
 
 ```json
 {
@@ -185,15 +179,13 @@ thread ID, and generated summary text when available:
 }
 ```
 
-Use `response_format="detailed"` when an MCP client needs the full
+Use `response_format="detailed"` when a client needs the full
 conversation envelope, generated-summary metadata, auto-tag provenance, and
 chunk manifests for audit or diagnostics.
 
-MCP `memory_retrieve` also accepts `response_format`. The default
-`response_format="concise"` returns a compact `memory` object with public recall
-fields, memory status, message count, and a small list of role/text messages.
-Use `response_format="detailed"` for the full redacted stored record. HTTP
-`/memory/retrieve` keeps the detailed administrative shape.
+Exact-record retrieval remains an internal strategy. Operator diagnostics can
+inspect the full redacted stored record without exposing a second public read
+operation to agents.
 
 ## Ask Result Shape
 
@@ -245,18 +237,13 @@ chunks that fit the requested context budget. When budgeting is active, the
 response can include `context_tokens_used`, `chunks_selected`, `chunks_dropped`,
 and `tokenizer_used`.
 
-MCP `memory_retrieve`, `memory_ask`, `memory_fact_search`, and
-`memory_profile_get` support the same `response_format` enum as search.
-Concise ask responses are
+MCP `memory_ask` supports concise and detailed response formats. Concise ask responses are
 answer-centric: they keep `answer`, `confidence`, `confidence_reason`,
 `answer_basis`, and small result/fact/citation counts, but omit full
 `citations`, `evidence`, `structured_evidence`, `provenance`, chunk result
-arrays, and token-budget diagnostics. Concise fact/profile reads deduplicate
-and limit fact rows to 10 by default, drop qualifiers, source message indexes,
-owner/project fields, and summary provenance while keeping fact display values,
-freshness, source quality, confidence, and supersession status. Use
-`response_format="detailed"` for the full evidence-rich answer and fact
-provenance.
+arrays, and token-budget diagnostics. Use `response_format="detailed"` for the
+full evidence-rich answer and fact provenance. Fact and profile projections are
+selected internally instead of being exposed as separate agent tools.
 
 ## CLI
 
@@ -632,7 +619,7 @@ structured import.
 ### Multipart HTTP imports
 
 Authenticated API clients can use the same registered parsers as the CLI with
-`POST /memory/import`. The request must be `multipart/form-data` with an
+`POST /operator/memory/import`. The request must be `multipart/form-data` with an
 explicit `parser` text field and one uploaded `file` part. The server never
 guesses a parser from the filename or media type, and the uploaded filename is
 metadata only: it is never opened as a server path or treated as a URL.
@@ -640,22 +627,22 @@ metadata only: it is never opened as a server path or treated as a URL.
 JSON, JSONL, CSV, and speaker-labelled plain-text examples:
 
 ```bash
-curl -fsS -X POST http://127.0.0.1:8000/memory/import \
+curl -fsS -X POST http://127.0.0.1:8000/operator/memory/import \
   -H "Authorization: Bearer $MEMORY_API_TOKEN" \
   -F "parser=opencode-session-json" \
   -F "file=@opencode-session.json;type=application/json"
 
-curl -fsS -X POST http://127.0.0.1:8000/memory/import \
+curl -fsS -X POST http://127.0.0.1:8000/operator/memory/import \
   -H "Authorization: Bearer $MEMORY_API_TOKEN" \
   -F "parser=hermes-session-jsonl" \
   -F "file=@hermes-backup.jsonl;type=application/x-ndjson"
 
-curl -fsS -X POST http://127.0.0.1:8000/memory/import \
+curl -fsS -X POST http://127.0.0.1:8000/operator/memory/import \
   -H "Authorization: Bearer $MEMORY_API_TOKEN" \
   -F "parser=copilot-activity-csv" \
   -F "file=@copilot-activity.csv;type=text/csv"
 
-curl -fsS -X POST http://127.0.0.1:8000/memory/import \
+curl -fsS -X POST http://127.0.0.1:8000/operator/memory/import \
   -H "Authorization: Bearer $MEMORY_API_TOKEN" \
   -F "parser=manual" \
   -F "file=@transcript.txt;type=text/plain"
@@ -686,7 +673,7 @@ seconds, or Unix milliseconds timestamps:
 ```
 
 ```bash
-curl -fsS -X POST http://127.0.0.1:8000/memory/import \
+curl -fsS -X POST http://127.0.0.1:8000/operator/memory/import \
   -H "Authorization: Bearer $MEMORY_API_TOKEN" \
   -F "parser=hermes-session-jsonl" \
   -F "file=@custom-hermes.jsonl;type=application/x-ndjson" \
@@ -723,7 +710,9 @@ python -m memory.cli config-show --json
 python -m memory.cli storage-check --json
 ```
 
-Authenticated clients can inspect visible project workspaces through `GET /memory/projects`, `GET /memory/projects/default`, `GET /memory/projects/{project_id}`, and the matching MCP project helper tools.
+Authenticated operators can inspect visible project workspaces through the
+operator API or local CLI. Agents pass a trusted, explicitly selected
+`project_id` to `memory_save` or `memory_ask` and do not enumerate projects.
 
 Local bearer-token and project administration is CLI-first. Token creation prints
 the raw bearer token once; token list and revoke commands only expose stable
@@ -778,7 +767,7 @@ Core tools:
 - `memory_save(conversation_json, project_id=None)`
 - `memory_ask(question, top_k=5, max_context_tokens=None, result_mode="chunks", response_format="concise", source, date_from, date_to, tags, thread_id, handoff_only=false, project_id)`
 
-`memory_profile_get` returns `facts` plus a `summary` object. Its default
+The internal profile projection returns facts plus a summary object. Its default
 concise projection keeps canonical direct-user and user-correction facts; use
 an explicit predicate or `source_quality` filter to include assistant statements
 or inferred topics. Detailed reads retain the complete timestamped fact history.

@@ -113,10 +113,10 @@ Use that token from clients:
 
 ```bash
 export AMH_TOKEN="amh_..."
-curl -fsS http://127.0.0.1:8000/memory/search \
+curl -fsS http://127.0.0.1:8000/memory/ask \
   -H "Authorization: Bearer ${AMH_TOKEN}" \
   -H "Content-Type: application/json" \
-  -d '{"query":"hello","top_k":3}'
+  -d '{"question":"What do you remember about hello?","top_k":3}'
 ```
 
 ## Reach It From A Laptop

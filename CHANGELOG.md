@@ -6,6 +6,21 @@ should describe the supported public behavior for each tagged release.
 
 ## Unreleased
 
+### Breaking beta contract reset
+
+- Replaced the public agent memory surface with exactly two canonical
+  operations: `memory_save` and `memory_ask`, available through MCP and
+  `POST /memory/save` / `POST /memory/ask`.
+- Removed public compatibility aliases, legacy MCP tool profiles, MCP resources
+  and prompts, and the parallel validate, insert, search, retrieve, lookup,
+  fact, profile, review, project, and import routes. Existing beta clients must
+  adopt save and ask; no compatibility or automated migration layer is provided.
+- Kept search, exact retrieval, fact/profile projection, review, project
+  administration, and imports as internal hub capabilities or explicit local
+  operator/CLI workflows. Existing stored memory requires no data migration.
+- Updated Connect UI imports, client guidance, examples, Bruno collections, and
+  real-client smoke tooling for the two-operation contract.
+
 ## 1.0.1-beta - 2026-11-08
 
 See the [1.0.1 beta release notes](docs/releases/1.0.1-beta.md) for highlights,

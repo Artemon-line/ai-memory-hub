@@ -149,7 +149,7 @@ def test_release_security_scan_notes_track_fixed_and_remaining_findings() -> Non
     readme = Path("README.md").read_text(encoding="utf-8")
 
     assert "best-effort release security scan" in security_notes
-    assert "MCP write tools now require `memory:write`" in security_notes
+    assert "`memory_save` requires `memory:write`" in security_notes
     assert "LanceDB delete/replace filters" in security_notes
     assert (
         "ghcr.io/astral-sh/uv:0.11.32-python3.14-trixie-slim"

@@ -109,7 +109,7 @@ def upload_snapshot(
         parser=parser, source=source, filename=filename, content=content
     )
     request = urllib.request.Request(
-        f"{hub_url.rstrip('/')}/memory/import",
+        f"{hub_url.rstrip('/')}/operator/memory/import",
         data=body,
         method="POST",
         headers={

@@ -91,10 +91,10 @@ discover the external authorization server.
 ```bash
 curl -fsS https://memory.example.internal/.well-known/oauth-protected-resource/mcp
 
-curl -fsS https://memory.example.internal/memory/search \
+curl -fsS https://memory.example.internal/memory/ask \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"query":"project memory"}'
+  -d '{"question":"What do you remember about the project?"}'
 ```
 
 `GET /ready` reports the external issuer, discovery URL, configured audience,

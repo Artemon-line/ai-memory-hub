@@ -35,7 +35,7 @@ http://127.0.0.1:8000/connect/import
 The page accepts one UTF-8 JSON, JSONL/NDJSON, CSV, or text file up to 20 MB and
 at most 100 conversations. Its optional source suggestion inspects only a
 bounded prefix in your browser. The file itself is uploaded directly to the
-existing authenticated `POST /memory/import` endpoint; the normal importer and
+existing authenticated `POST /operator/memory/import` endpoint; the normal importer and
 ingestion pipeline still owns validation, hashing, deduplication, and storage.
 
 ## Ask your AI agent to import the file
@@ -49,7 +49,7 @@ access both the conversation file and your ai-memory-hub server.
 
 ```text
 Import <FILE> into my ai-memory-hub at <HUB_URL>.
-Use the <PARSER> importer and POST the file to /memory/import as multipart form data.
+Use the <PARSER> importer and POST the file to /operator/memory/import as multipart form data.
 Use the hub credentials already configured for this workspace. Do not display or
 log the access token or conversation contents. Report the conversation count and
 the status and memory ID returned for each conversation. If you cannot access the
@@ -57,12 +57,12 @@ file or the HTTP import endpoint, stop and tell me what access is missing.
 ```
 
 The agent should send the original file to the hub. It should not rewrite the
-conversation into a new format or call `memory_insert` once per message; the
+conversation into a new format or call `memory_save` once per message; the
 registered importer already owns parsing, validation, normalization, hashing,
 and deduplication.
 
 !!! note "HTTP access is required"
-    Structured file import uses `POST /memory/import`. An agent connected only
+    Structured file import uses `POST /operator/memory/import`. An agent connected only
     through MCP needs an HTTP-capable tool or local terminal access as well. Its
     bearer token must include `memory:write`.
 
@@ -71,7 +71,7 @@ and deduplication.
 If you prefer to upload the file yourself, use the importer name from the table:
 
 ```bash
-curl -fsS -X POST "<HUB_URL>/memory/import" \
+curl -fsS -X POST "<HUB_URL>/operator/memory/import" \
   -H "Authorization: Bearer $MEMORY_API_TOKEN" \
   -F "parser=<PARSER>" \
   -F "file=@<FILE>;type=application/octet-stream"
@@ -201,7 +201,7 @@ the agent's configured environment.
 
 ```text
 Import the Microsoft Copilot activity CSV <FILE> into <HUB_URL>. Upload it
-unchanged to POST /memory/import with parser=copilot-activity-csv. Do not read or
+unchanged to POST /operator/memory/import with parser=copilot-activity-csv. Do not read or
 repeat the conversations. Report the count and each result's status and ID.
 ```
 
@@ -209,7 +209,7 @@ repeat the conversations. Report the count and each result's status and ID.
 
 ```text
 Import the closed Codex task rollout at <FILE> into <HUB_URL>. Upload the original
-file to POST /memory/import with parser=codex-rollout-jsonl. Use the configured
+file to POST /operator/memory/import with parser=codex-rollout-jsonl. Use the configured
 hub credential, do not read the rollout into model context, and report only the
 conversation count, result status, memory ID, and deduplicated flag.
 ```
@@ -218,7 +218,7 @@ conversation count, result status, memory ID, and deduplicated flag.
 
 ```text
 Import the copied Claude Code session at <FILE> into <HUB_URL>. Upload it unchanged
-to POST /memory/import with parser=claude-code-session-jsonl. Do not print or read
+to POST /operator/memory/import with parser=claude-code-session-jsonl. Do not print or read
 the transcript. Return the conversation count and each result's status and ID.
 ```
 
@@ -226,7 +226,7 @@ the transcript. Return the conversation count and each result's status and ID.
 
 ```text
 Import <FILE>, a copied inactive GitHub Copilot CLI events.jsonl, into <HUB_URL>.
-Use POST /memory/import with parser=copilot-cli-events-jsonl and the configured
+Use POST /operator/memory/import with parser=copilot-cli-events-jsonl and the configured
 hub credential. Do not inspect the conversation text. Report the import results.
 ```
 
@@ -234,7 +234,7 @@ hub credential. Do not inspect the conversation text. Report the import results.
 
 ```text
 Export the Hermes session <SESSION_ID> to <FILE> as JSONL, then upload that file
-unchanged to <HUB_URL>/memory/import with parser=hermes-session-jsonl. Do not load
+unchanged to <HUB_URL>/operator/memory/import with parser=hermes-session-jsonl. Do not load
 the transcript into model context. Report the returned count, statuses, and IDs.
 ```
 
@@ -242,7 +242,7 @@ the transcript into model context. Report the returned count, statuses, and IDs.
 
 ```text
 Export OpenCode session <SESSION_ID> as sanitized JSON to <FILE>, then upload it
-unchanged to <HUB_URL>/memory/import with parser=opencode-session-json. Use the
+unchanged to <HUB_URL>/operator/memory/import with parser=opencode-session-json. Use the
 configured hub credential and report the count, statuses, IDs, and duplicates.
 ```
 
@@ -250,7 +250,7 @@ configured hub credential and report the count, statuses, IDs, and duplicates.
 
 ```text
 Import the extracted root DeepSeek Harness log <FILE> into <HUB_URL>. Use POST
-/memory/import with parser=deepseek-harness-session-jsonl. Do not upload the ZIP,
+/operator/memory/import with parser=deepseek-harness-session-jsonl. Do not upload the ZIP,
 attachments, or subagent logs, and do not read the log into model context.
 ```
 
@@ -258,7 +258,7 @@ attachments, or subagent logs, and do not read the log into model context.
 
 ```text
 Import the DeepSeek conversation share JSON <FILE> into <HUB_URL>. Upload the
-original file to POST /memory/import with parser=deepseek-share-json. Do not read
+original file to POST /operator/memory/import with parser=deepseek-share-json. Do not read
 or repeat its contents. Report the count, status, memory ID, and duplicates.
 ```
 
@@ -266,7 +266,7 @@ or repeat its contents. Report the count, status, memory ID, and duplicates.
 
 ```text
 Import the Gemini CLI session export <FILE> into <HUB_URL>. Upload the original
-JSON to POST /memory/import with parser=gemini-cli-session-json. Do not inspect or
+JSON to POST /operator/memory/import with parser=gemini-cli-session-json. Do not inspect or
 repeat its contents. Report the conversation count, status, ID, and duplicates.
 ```
 
@@ -274,7 +274,7 @@ repeat its contents. Report the conversation count, status, ID, and duplicates.
 
 ```text
 Import the copied inactive Pi session <FILE> into <HUB_URL>. POST it unchanged to
-/memory/import with parser=pi-session-jsonl and source=pi. Do not read the session
+/operator/memory/import with parser=pi-session-jsonl and source=pi. Do not read the session
 into model context. Report only the import result.
 ```
 
@@ -282,7 +282,7 @@ into model context. Report only the import result.
 
 ```text
 Import the copied inactive Oh My Pi session <FILE> into <HUB_URL>. POST it unchanged
-to /memory/import with parser=pi-session-jsonl and source=oh-my-pi. Do not inspect
+to /operator/memory/import with parser=pi-session-jsonl and source=oh-my-pi. Do not inspect
 the transcript. Report the count, status, memory ID, and deduplicated flag.
 ```
 
@@ -290,7 +290,7 @@ the transcript. Report the count, status, memory ID, and deduplicated flag.
 
 ```text
 Import the archived OpenClaw JSONL session <FILE> into <HUB_URL>. Use POST
-/memory/import with parser=pi-session-jsonl and source=openclaw. Do not use or copy
+/operator/memory/import with parser=pi-session-jsonl and source=openclaw. Do not use or copy
 a live SQLite database. Report the returned import result.
 ```
 
@@ -298,7 +298,7 @@ a live SQLite database. Report the returned import result.
 
 ```text
 Import the Qwen Code JSON or JSONL export <FILE> into <HUB_URL>. Upload it unchanged
-to POST /memory/import with parser=qwen-code-session-export. Do not read it into
+to POST /operator/memory/import with parser=qwen-code-session-export. Do not read it into
 model context. Report the count, statuses, memory IDs, and duplicates.
 ```
 
@@ -306,7 +306,7 @@ model context. Report the count, statuses, memory IDs, and duplicates.
 
 ```text
 Import the versioned Factory Droid capture <FILE> into <HUB_URL>. Use POST
-/memory/import with parser=droid-exec-json. Do not send raw result-only JSON and
+/operator/memory/import with parser=droid-exec-json. Do not send raw result-only JSON and
 do not print the capture contents. Report the returned import result.
 ```
 
@@ -314,7 +314,7 @@ do not print the capture contents. Report the returned import result.
 
 ```text
 Import the speaker-labelled transcript <FILE> into <HUB_URL>. Use POST
-/memory/import with parser=manual and source=<SOURCE>. Upload it unchanged, do not
+/operator/memory/import with parser=manual and source=<SOURCE>. Upload it unchanged, do not
 repeat private text, and report the count, status, memory ID, and duplicates.
 ```
 

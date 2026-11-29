@@ -151,10 +151,10 @@ After starting the stack:
 curl -fsS http://127.0.0.1:8000/ready
 ```
 
-Then insert and search:
+Then save and ask:
 
 ```bash
-curl -fsS http://127.0.0.1:8000/memory/insert \
+curl -fsS http://127.0.0.1:8000/memory/save \
   -H "Content-Type: application/json" \
   -d '{
     "source": "storage-provider-example",
@@ -163,12 +163,15 @@ curl -fsS http://127.0.0.1:8000/memory/insert \
     "messages": [
       {"role": "user", "text": "Remember that the storage provider smoke phrase is amber-vector."}
     ],
-    "metadata": {"tags": ["storage", "smoke"]}
+    "metadata": {
+      "tags": ["storage", "smoke"],
+      "save_intent": "explicit_user_request"
+    }
   }'
 
-curl -fsS http://127.0.0.1:8000/memory/search \
+curl -fsS http://127.0.0.1:8000/memory/ask \
   -H "Content-Type: application/json" \
-  -d '{"query":"amber-vector","top_k":3}'
+  -d '{"question":"What is the storage provider smoke phrase?","top_k":3}'
 ```
 
 Other provider fixture directories may include their own local Compose files,

@@ -16,10 +16,11 @@ Related docs:
 
 Implemented and verified in the codebase:
 
-- Schema-first ingestion through HTTP `POST /memory/insert`, registered-parser
-  uploads through `POST /memory/import`, and MCP `memory_insert`.
-- MCP validation/search/retrieve/ask tools, fact/profile/review/project helper
-  tools, plus conversation, search, timeline, health resources and prompts.
+- Schema-first ingestion through HTTP `POST /memory/save`, operator imports at
+  `POST /operator/memory/import`, and MCP `memory_save`.
+- Exactly two public MCP memory tools: `memory_save` and `memory_ask`. Internal
+  search, retrieval, fact, profile, review, and project capabilities remain
+  available to the hub or explicit operator workflows.
 - MCP client smoke profiles for Codex, Gemini, VS Code Copilot, and opencode over the streamable HTTP transport.
 - Omitted-ID insertion: normalization assigns a UUID when clients omit `id`.
 - Deterministic ingestion with message hashes, conversation hashes, duplicate detection, same-thread append handling, append-only chunking, and indexing state updates.
@@ -64,7 +65,7 @@ Source Messages or Client Payloads
   -> Message-Level or Token-Window Chunking
   -> Embed Chunks
   -> Vector Store Write
-  -> Search / Retrieve / Ask via MCP or HTTP API
+  -> Save / Ask via the public MCP or HTTP API
 ```
 
 ## Ingestion Pipeline

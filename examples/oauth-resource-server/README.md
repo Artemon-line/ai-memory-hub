@@ -34,8 +34,8 @@ Protected requests must send a Bearer token whose audience or resource claim is
 curl \
   -H "Authorization: Bearer $ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
-  https://memory.example.com/memory/search \
-  -d '{"query":"project memory"}'
+  https://memory.example.com/memory/ask \
+  -d '{"question":"What do you remember about the project?"}'
 ```
 
 ## Validator Status
