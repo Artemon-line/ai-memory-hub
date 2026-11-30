@@ -26,7 +26,7 @@ milvus = [
     "pymilvus>=3.0.2",
 ]
 mongodb = [
-    "pymongo>=4.19.0",
+    "pymongo>=4.20.2",
 ]
 opensearch = [
     "opensearch-py>=2.7.0",
