@@ -1486,10 +1486,10 @@ discover the external authorization server.</p>
 <h2 id="verification">Verification</h2>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>https://memory.example.internal/.well-known/oauth-protected-resource/mcp
 
-curl<span class="w"> </span>-fsS<span class="w"> </span>https://memory.example.internal/memory/search<span class="w"> </span><span class="se">\</span>
+curl<span class="w"> </span>-fsS<span class="w"> </span>https://memory.example.internal/memory/ask<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$ACCESS_TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"query":"project memory"}'</span>
+<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"question":"What do you remember about the project?"}'</span>
 </code></pre></div>
 <p><code>GET /ready</code> reports the external issuer, discovery URL, configured audience,
 whether a direct JWKS URL is configured, and a live <code>provider_ready</code> signal.

@@ -1569,10 +1569,11 @@
 <h2 id="current-status">Current Status</h2>
 <p>Implemented and verified in the codebase:</p>
 <ul>
-<li>Schema-first ingestion through HTTP <code>POST /memory/insert</code>, registered-parser
-  uploads through <code>POST /memory/import</code>, and MCP <code>memory_insert</code>.</li>
-<li>MCP validation/search/retrieve/ask tools, fact/profile/review/project helper
-  tools, plus conversation, search, timeline, health resources and prompts.</li>
+<li>Schema-first ingestion through HTTP <code>POST /memory/save</code>, operator imports at
+  <code>POST /operator/memory/import</code>, and MCP <code>memory_save</code>.</li>
+<li>Exactly two public MCP memory tools: <code>memory_save</code> and <code>memory_ask</code>. Internal
+  search, retrieval, fact, profile, review, and project capabilities remain
+  available to the hub or explicit operator workflows.</li>
 <li>MCP client smoke profiles for Codex, Gemini, VS Code Copilot, and opencode over the streamable HTTP transport.</li>
 <li>Omitted-ID insertion: normalization assigns a UUID when clients omit <code>id</code>.</li>
 <li>Deterministic ingestion with message hashes, conversation hashes, duplicate detection, same-thread append handling, append-only chunking, and indexing state updates.</li>
@@ -1613,7 +1614,7 @@ provider expansion.</p>
   -&gt; Message-Level or Token-Window Chunking
   -&gt; Embed Chunks
   -&gt; Vector Store Write
-  -&gt; Search / Retrieve / Ask via MCP or HTTP API
+  -&gt; Save / Ask via the public MCP or HTTP API
 </code></pre></div>
 <h2 id="ingestion-pipeline">Ingestion Pipeline</h2>
 <p>The implemented ingestion path is schema-first and deterministic. It accepts already-structured conversation payloads and also normalizes common client payload variants, such as <code>conversation</code> arrays and message <code>content</code> fields.</p>

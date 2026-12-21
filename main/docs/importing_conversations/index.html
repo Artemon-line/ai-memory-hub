@@ -2373,7 +2373,7 @@ before importing a file that the app may still be writing.</p>
 <p>The page accepts one UTF-8 JSON, JSONL/NDJSON, CSV, or text file up to 20 MB and
 at most 100 conversations. Its optional source suggestion inspects only a
 bounded prefix in your browser. The file itself is uploaded directly to the
-existing authenticated <code>POST /memory/import</code> endpoint; the normal importer and
+existing authenticated <code>POST /operator/memory/import</code> endpoint; the normal importer and
 ingestion pipeline still owns validation, hashing, deduplication, and storage.</p>
 <h2 id="ask-your-ai-agent-to-import-the-file">Ask your AI agent to import the file</h2>
 <p>This is the easiest path when Codex, Claude, OpenCode, or another agent can
@@ -2384,25 +2384,25 @@ access both the conversation file and your ai-memory-hub server.</p>
 <li>Send this request, replacing the values in <code>&lt;ANGLE_BRACKETS&gt;</code>:</li>
 </ol>
 <div class="highlight"><pre><span></span><code>Import &lt;FILE&gt; into my ai-memory-hub at &lt;HUB_URL&gt;.
-Use the &lt;PARSER&gt; importer and POST the file to /memory/import as multipart form data.
+Use the &lt;PARSER&gt; importer and POST the file to /operator/memory/import as multipart form data.
 Use the hub credentials already configured for this workspace. Do not display or
 log the access token or conversation contents. Report the conversation count and
 the status and memory ID returned for each conversation. If you cannot access the
 file or the HTTP import endpoint, stop and tell me what access is missing.
 </code></pre></div>
 <p>The agent should send the original file to the hub. It should not rewrite the
-conversation into a new format or call <code>memory_insert</code> once per message; the
+conversation into a new format or call <code>memory_save</code> once per message; the
 registered importer already owns parsing, validation, normalization, hashing,
 and deduplication.</p>
 <div class="admonition note">
 <p class="admonition-title">HTTP access is required</p>
-<p>Structured file import uses <code>POST /memory/import</code>. An agent connected only
+<p>Structured file import uses <code>POST /operator/memory/import</code>. An agent connected only
 through MCP needs an HTTP-capable tool or local terminal access as well. Its
 bearer token must include <code>memory:write</code>.</p>
 </div>
 <h2 id="use-the-api-directly">Use the API directly</h2>
 <p>If you prefer to upload the file yourself, use the importer name from the table:</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"&lt;HUB_URL&gt;/memory/import"</span><span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span><span class="s2">"&lt;HUB_URL&gt;/operator/memory/import"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$MEMORY_API_TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"parser=&lt;PARSER&gt;"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"file=@&lt;FILE&gt;;type=application/octet-stream"</span>
@@ -2646,78 +2646,78 @@ into the model context. Replace the placeholders, and keep the access token in
 the agent's configured environment.</p>
 <h3 id="microsoft-copilot-export">Microsoft Copilot export</h3>
 <div class="highlight"><pre><span></span><code>Import the Microsoft Copilot activity CSV &lt;FILE&gt; into &lt;HUB_URL&gt;. Upload it
-unchanged to POST /memory/import with parser=copilot-activity-csv. Do not read or
+unchanged to POST /operator/memory/import with parser=copilot-activity-csv. Do not read or
 repeat the conversations. Report the count and each result's status and ID.
 </code></pre></div>
 <h3 id="codex">Codex</h3>
 <div class="highlight"><pre><span></span><code>Import the closed Codex task rollout at &lt;FILE&gt; into &lt;HUB_URL&gt;. Upload the original
-file to POST /memory/import with parser=codex-rollout-jsonl. Use the configured
+file to POST /operator/memory/import with parser=codex-rollout-jsonl. Use the configured
 hub credential, do not read the rollout into model context, and report only the
 conversation count, result status, memory ID, and deduplicated flag.
 </code></pre></div>
 <h3 id="claude-code">Claude Code</h3>
 <div class="highlight"><pre><span></span><code>Import the copied Claude Code session at &lt;FILE&gt; into &lt;HUB_URL&gt;. Upload it unchanged
-to POST /memory/import with parser=claude-code-session-jsonl. Do not print or read
+to POST /operator/memory/import with parser=claude-code-session-jsonl. Do not print or read
 the transcript. Return the conversation count and each result's status and ID.
 </code></pre></div>
 <h3 id="github-copilot-cli">GitHub Copilot CLI</h3>
 <div class="highlight"><pre><span></span><code>Import &lt;FILE&gt;, a copied inactive GitHub Copilot CLI events.jsonl, into &lt;HUB_URL&gt;.
-Use POST /memory/import with parser=copilot-cli-events-jsonl and the configured
+Use POST /operator/memory/import with parser=copilot-cli-events-jsonl and the configured
 hub credential. Do not inspect the conversation text. Report the import results.
 </code></pre></div>
 <h3 id="hermes-agent">Hermes Agent</h3>
 <div class="highlight"><pre><span></span><code>Export the Hermes session &lt;SESSION_ID&gt; to &lt;FILE&gt; as JSONL, then upload that file
-unchanged to &lt;HUB_URL&gt;/memory/import with parser=hermes-session-jsonl. Do not load
+unchanged to &lt;HUB_URL&gt;/operator/memory/import with parser=hermes-session-jsonl. Do not load
 the transcript into model context. Report the returned count, statuses, and IDs.
 </code></pre></div>
 <h3 id="opencode">OpenCode</h3>
 <div class="highlight"><pre><span></span><code>Export OpenCode session &lt;SESSION_ID&gt; as sanitized JSON to &lt;FILE&gt;, then upload it
-unchanged to &lt;HUB_URL&gt;/memory/import with parser=opencode-session-json. Use the
+unchanged to &lt;HUB_URL&gt;/operator/memory/import with parser=opencode-session-json. Use the
 configured hub credential and report the count, statuses, IDs, and duplicates.
 </code></pre></div>
 <h3 id="deepseek-harness">DeepSeek Harness</h3>
 <div class="highlight"><pre><span></span><code>Import the extracted root DeepSeek Harness log &lt;FILE&gt; into &lt;HUB_URL&gt;. Use POST
-/memory/import with parser=deepseek-harness-session-jsonl. Do not upload the ZIP,
+/operator/memory/import with parser=deepseek-harness-session-jsonl. Do not upload the ZIP,
 attachments, or subagent logs, and do not read the log into model context.
 </code></pre></div>
 <h3 id="deepseek-web">DeepSeek web</h3>
 <div class="highlight"><pre><span></span><code>Import the DeepSeek conversation share JSON &lt;FILE&gt; into &lt;HUB_URL&gt;. Upload the
-original file to POST /memory/import with parser=deepseek-share-json. Do not read
+original file to POST /operator/memory/import with parser=deepseek-share-json. Do not read
 or repeat its contents. Report the count, status, memory ID, and duplicates.
 </code></pre></div>
 <h3 id="gemini-cli">Gemini CLI</h3>
 <div class="highlight"><pre><span></span><code>Import the Gemini CLI session export &lt;FILE&gt; into &lt;HUB_URL&gt;. Upload the original
-JSON to POST /memory/import with parser=gemini-cli-session-json. Do not inspect or
+JSON to POST /operator/memory/import with parser=gemini-cli-session-json. Do not inspect or
 repeat its contents. Report the conversation count, status, ID, and duplicates.
 </code></pre></div>
 <h3 id="pi">Pi</h3>
 <div class="highlight"><pre><span></span><code>Import the copied inactive Pi session &lt;FILE&gt; into &lt;HUB_URL&gt;. POST it unchanged to
-/memory/import with parser=pi-session-jsonl and source=pi. Do not read the session
+/operator/memory/import with parser=pi-session-jsonl and source=pi. Do not read the session
 into model context. Report only the import result.
 </code></pre></div>
 <h3 id="oh-my-pi">Oh My Pi</h3>
 <div class="highlight"><pre><span></span><code>Import the copied inactive Oh My Pi session &lt;FILE&gt; into &lt;HUB_URL&gt;. POST it unchanged
-to /memory/import with parser=pi-session-jsonl and source=oh-my-pi. Do not inspect
+to /operator/memory/import with parser=pi-session-jsonl and source=oh-my-pi. Do not inspect
 the transcript. Report the count, status, memory ID, and deduplicated flag.
 </code></pre></div>
 <h3 id="openclaw">OpenClaw</h3>
 <div class="highlight"><pre><span></span><code>Import the archived OpenClaw JSONL session &lt;FILE&gt; into &lt;HUB_URL&gt;. Use POST
-/memory/import with parser=pi-session-jsonl and source=openclaw. Do not use or copy
+/operator/memory/import with parser=pi-session-jsonl and source=openclaw. Do not use or copy
 a live SQLite database. Report the returned import result.
 </code></pre></div>
 <h3 id="qwen-code">Qwen Code</h3>
 <div class="highlight"><pre><span></span><code>Import the Qwen Code JSON or JSONL export &lt;FILE&gt; into &lt;HUB_URL&gt;. Upload it unchanged
-to POST /memory/import with parser=qwen-code-session-export. Do not read it into
+to POST /operator/memory/import with parser=qwen-code-session-export. Do not read it into
 model context. Report the count, statuses, memory IDs, and duplicates.
 </code></pre></div>
 <h3 id="factory-droid">Factory Droid</h3>
 <div class="highlight"><pre><span></span><code>Import the versioned Factory Droid capture &lt;FILE&gt; into &lt;HUB_URL&gt;. Use POST
-/memory/import with parser=droid-exec-json. Do not send raw result-only JSON and
+/operator/memory/import with parser=droid-exec-json. Do not send raw result-only JSON and
 do not print the capture contents. Report the returned import result.
 </code></pre></div>
 <h3 id="manual-transcript">Manual transcript</h3>
 <div class="highlight"><pre><span></span><code>Import the speaker-labelled transcript &lt;FILE&gt; into &lt;HUB_URL&gt;. Use POST
-/memory/import with parser=manual and source=&lt;SOURCE&gt;. Upload it unchanged, do not
+/operator/memory/import with parser=manual and source=&lt;SOURCE&gt;. Upload it unchanged, do not
 repeat private text, and report the count, status, memory ID, and duplicates.
 </code></pre></div>
 <p>Microsoft Copilot and DeepSeek web produce files but cannot normally reach a

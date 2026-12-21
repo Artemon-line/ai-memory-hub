@@ -1655,11 +1655,11 @@
 <p>Local-first memory for AI agents.</p>
 <p><code>ai-memory-hub</code> gives Codex, OpenCode, Claude, Copilot, Gemini, Pi, Hermes, and
 other agent clients a shared memory backend through MCP and HTTP. Import completed
-conversations without spending model-context tokens, then search, retrieve, ask,
+conversations without spending model-context tokens, then ask grounded questions
 and resume work from any compatible client.</p>
 <div class="highlight"><pre><span></span><code> Agent session files          MCP clients             HTTP / Connect UI
- Codex, Claude, Copilot,   memory_save / ask /       explicit imports and
- Pi, OpenCode, Gemini...   search / handoffs         application clients
+ Codex, Claude, Copilot,   memory_save /             explicit imports and
+ Pi, OpenCode, Gemini...   memory_ask                application clients
           |                       |                         |
           +-----------------------+-------------------------+
                                   |
@@ -1697,7 +1697,7 @@ in your own local storage and exposes it through stable interfaces.</p>
 <li>Zero-token transport of completed sessions from supported agent harnesses</li>
 <li>Cross-client handoff between agent tools</li>
 <li>Local-first project and profile memory</li>
-<li>MCP-native save, search, ask, and handoff workflows</li>
+<li>MCP-native save and ask workflows, including cited handoff recall</li>
 <li>Deterministic import, ingestion, reconciliation, and retrieval boundaries</li>
 <li>SQLite/LanceDB by default, with optional Postgres, MongoDB, and vector-store providers</li>
 <li>Bring-your-own embedding model, local or hosted</li>
@@ -1851,8 +1851,8 @@ uv<span class="w"> </span>sync<span class="w"> </span>--dev
 <p>Start the API and MCP server:</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>aim<span class="w"> </span>serve<span class="w"> </span>--host<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">8000</span>
 </code></pre></div>
-<p>Insert a memory:</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/memory/insert<span class="w"> </span><span class="se">\</span>
+<p>Save a memory:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/memory/save<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-d<span class="w"> </span><span class="s1">'{</span>
 <span class="s1">    "source": "codex",</span>
@@ -1860,7 +1860,10 @@ uv<span class="w"> </span>sync<span class="w"> </span>--dev
 <span class="s1">      {"role": "user", "text": "Remember that I prefer local-first tools."},</span>
 <span class="s1">      {"role": "assistant", "text": "Stored."}</span>
 <span class="s1">    ],</span>
-<span class="s1">    "metadata": {"tags": ["preferences"]}</span>
+<span class="s1">    "metadata": {</span>
+<span class="s1">      "tags": ["preferences"],</span>
+<span class="s1">      "save_intent": "explicit_user_request"</span>
+<span class="s1">    }</span>
 <span class="s1">  }'</span>
 </code></pre></div>
 <p>Ask over memory:</p>
@@ -1911,7 +1914,7 @@ path before asking for confirmation. Automation must opt in explicitly:</p>
 asking the hub to guess from a filename:</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>aim<span class="w"> </span>import<span class="w"> </span>codex-rollout-jsonl<span class="w"> </span>/path/to/rollout.jsonl<span class="w"> </span>--json
 
-curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/memory/import<span class="w"> </span><span class="se">\</span>
+curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/operator/memory/import<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$MEMORY_API_TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"parser=codex-rollout-jsonl"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"file=@/path/to/rollout.jsonl;type=application/x-ndjson"</span>
@@ -2046,7 +2049,7 @@ current authorized memory without persisting a second summary.</p>
   decision and next action.</li>
 <li>Create a reviewable checkpoint before changing models, machines, or providers.</li>
 </ul>
-<p>See <a href="docs/agents/#durable-cross-client-handoffs">Agent Integration</a> for the
+<p>See <a href="docs/agents/#memory_ask">Agent Integration</a> for the
 token model, implementation diagram, and comparison with popular agent-runtime
 handoff patterns.</p>
 <p>Run with Docker:</p>

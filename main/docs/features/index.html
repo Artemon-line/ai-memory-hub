@@ -1514,14 +1514,19 @@ inventory for GitHub Pages readers.</p>
 </thead>
 <tbody>
 <tr>
-<td>HTTP API</td>
-<td>Memory insert, search, retrieve, ask, fact search, profile, fact supersession, review, project, health, readiness, observability, and OAuth metadata/routes.</td>
+<td>Public HTTP API</td>
+<td><code>POST /memory/save</code> and <code>POST /memory/ask</code>, plus health, readiness, observability, and OAuth infrastructure.</td>
 <td><a href="../overview/">Technical overview</a></td>
 </tr>
 <tr>
 <td>MCP server</td>
-<td>Memory validate, insert, search, retrieve, ask, fact, profile, review, and project tools plus health/search/timeline-style resources.</td>
+<td>Exactly <code>memory_save</code> and <code>memory_ask</code>; no public MCP resources, prompts, or legacy tool profile.</td>
 <td><a href="../agents/">Agent integration</a></td>
+</tr>
+<tr>
+<td>Operator workflows</td>
+<td>Connect UI and CLI imports, review, project administration, and diagnostic reads under <code>/operator/memory/*</code>.</td>
+<td><a href="../importing_conversations/">Import conversations</a></td>
 </tr>
 <tr>
 <td>CLI</td>
@@ -1542,15 +1547,16 @@ inventory for GitHub Pages readers.</p>
 </table>
 <h2 id="memory-capabilities">Memory Capabilities</h2>
 <ul>
-<li>Schema-validated conversation ingestion from HTTP, MCP, and CLI entrypoints.</li>
+<li>Schema-validated conversation ingestion through public save operations and
+  explicit operator/CLI import entrypoints.</li>
 <li>Deterministic normalization, message chunking, deduplication, and content hash
   handling.</li>
 <li>Append-only accepted memory history for <code>v1.0.0-beta</code>; destructive memory
   update/delete endpoints and MCP tools are not part of the beta surface.</li>
-<li>Semantic search over chunked memories with stable API and MCP response shapes.</li>
-<li>Conversation retrieval by memory ID.</li>
-<li>Question answering over retrieved memories with citations, confidence, and
-  provenance-oriented metadata.</li>
+<li>Semantic search and exact retrieval remain internal strategies selected by
+  <code>memory_ask</code> rather than separate public operations.</li>
+<li>Question answering over retrieved memories with bounded citations,
+  confidence, interpreted scope, and provenance-oriented metadata.</li>
 <li>Profile and project fact extraction paths for direct recall.</li>
 <li>Sensitive-content quarantine for likely secrets and high-confidence PII before
   default recall, fact extraction, profile reads, or vector indexing.</li>

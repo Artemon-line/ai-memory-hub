@@ -1629,8 +1629,8 @@ docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> 
 <p>After starting the stack:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>http://127.0.0.1:8000/ready
 </code></pre></div>
-<p>Then insert and search:</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>http://127.0.0.1:8000/memory/insert<span class="w"> </span><span class="se">\</span>
+<p>Then save and ask:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>http://127.0.0.1:8000/memory/save<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-d<span class="w"> </span><span class="s1">'{</span>
 <span class="s1">    "source": "storage-provider-example",</span>
@@ -1639,12 +1639,15 @@ docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> 
 <span class="s1">    "messages": [</span>
 <span class="s1">      {"role": "user", "text": "Remember that the storage provider smoke phrase is amber-vector."}</span>
 <span class="s1">    ],</span>
-<span class="s1">    "metadata": {"tags": ["storage", "smoke"]}</span>
+<span class="s1">    "metadata": {</span>
+<span class="s1">      "tags": ["storage", "smoke"],</span>
+<span class="s1">      "save_intent": "explicit_user_request"</span>
+<span class="s1">    }</span>
 <span class="s1">  }'</span>
 
-curl<span class="w"> </span>-fsS<span class="w"> </span>http://127.0.0.1:8000/memory/search<span class="w"> </span><span class="se">\</span>
+curl<span class="w"> </span>-fsS<span class="w"> </span>http://127.0.0.1:8000/memory/ask<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"query":"amber-vector","top_k":3}'</span>
+<span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"question":"What is the storage provider smoke phrase?","top_k":3}'</span>
 </code></pre></div>
 <p>Other provider fixture directories may include their own local Compose files,
 but they are primarily for adapter development and CI parity. User-facing MCP

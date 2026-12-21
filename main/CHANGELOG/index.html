@@ -1099,6 +1099,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Unreleased">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#breaking-beta-contract-reset" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Breaking beta contract reset
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1356,6 +1373,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Unreleased">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#breaking-beta-contract-reset" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Breaking beta contract reset
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1416,6 +1450,21 @@
 releases may additionally use generated notes, but the release summary here
 should describe the supported public behavior for each tagged release.</p>
 <h2 id="unreleased">Unreleased</h2>
+<h3 id="breaking-beta-contract-reset">Breaking beta contract reset</h3>
+<ul>
+<li>Replaced the public agent memory surface with exactly two canonical
+  operations: <code>memory_save</code> and <code>memory_ask</code>, available through MCP and
+  <code>POST /memory/save</code> / <code>POST /memory/ask</code>.</li>
+<li>Removed public compatibility aliases, legacy MCP tool profiles, MCP resources
+  and prompts, and the parallel validate, insert, search, retrieve, lookup,
+  fact, profile, review, project, and import routes. Existing beta clients must
+  adopt save and ask; no compatibility or automated migration layer is provided.</li>
+<li>Kept search, exact retrieval, fact/profile projection, review, project
+  administration, and imports as internal hub capabilities or explicit local
+  operator/CLI workflows. Existing stored memory requires no data migration.</li>
+<li>Updated Connect UI imports, client guidance, examples, Bruno collections, and
+  real-client smoke tooling for the two-operation contract.</li>
+</ul>
 <h2 id="101-beta-2026-11-08">1.0.1-beta - 2026-11-08</h2>
 <p>See the <a href="../docs/releases/1.0.1-beta/">1.0.1 beta release notes</a> for highlights,
 upgrade guidance, and copy-paste examples.</p>

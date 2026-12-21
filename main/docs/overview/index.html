@@ -529,10 +529,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#insert-payload" class="md-nav__link">
+  <a href="#save-payload" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Insert Payload
+        Save Payload
       
     </span>
   </a>
@@ -540,10 +540,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#search-result-shape" class="md-nav__link">
+  <a href="#internal-retrieval-shape" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Search Result Shape
+        Internal Retrieval Shape
       
     </span>
   </a>
@@ -1745,10 +1745,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#insert-payload" class="md-nav__link">
+  <a href="#save-payload" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Insert Payload
+        Save Payload
       
     </span>
   </a>
@@ -1756,10 +1756,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#search-result-shape" class="md-nav__link">
+  <a href="#internal-retrieval-shape" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Search Result Shape
+        Internal Retrieval Shape
       
     </span>
   </a>
@@ -2177,14 +2177,14 @@ publishes a safe version.</p>
   -&gt; Chunk Messages or Token Windows
   -&gt; Embed Chunks
   -&gt; Store Metadata + Vectors
-  -&gt; Search / Retrieve / Ask
+  -&gt; Answer through memory_ask
 </code></pre></div>
 <p>The hub expects structured conversation JSON. Capture/import adapters convert
 supported external formats into that shared schema before using the same hub
 ingestion path. Manual speaker-labelled transcripts are supported;
 export-specific capture/import adapters are tracked in the roadmap. Browser
 extension capture is supported as a separate extension-repo workflow that posts
-normalized web chat payloads to the existing insert API. Remaining capture
+normalized web chat payloads to the canonical save API. Remaining capture
 compatibility work is tracked in the <a href="../roadmap/">roadmap</a>.</p>
 <h2 id="api-endpoints">API Endpoints</h2>
 <table>
@@ -2198,43 +2198,13 @@ compatibility work is tracked in the <a href="../roadmap/">roadmap</a>.</p>
 <tbody>
 <tr>
 <td><code>POST</code></td>
-<td><code>/memory/insert</code></td>
-<td>Validate and store a conversation</td>
-</tr>
-<tr>
-<td><code>POST</code></td>
-<td><code>/memory/import</code></td>
-<td>Parse and store an uploaded external conversation export</td>
-</tr>
-<tr>
-<td><code>POST</code></td>
-<td><code>/memory/search</code></td>
-<td>Return ranked semantic matches</td>
-</tr>
-<tr>
-<td><code>POST</code></td>
-<td><code>/memory/retrieve</code></td>
-<td>Retrieve a stored conversation by ID</td>
+<td><code>/memory/save</code></td>
+<td>Validate and store one complete memory event</td>
 </tr>
 <tr>
 <td><code>POST</code></td>
 <td><code>/memory/ask</code></td>
-<td>Build an answer from retrieved memory or facts</td>
-</tr>
-<tr>
-<td><code>POST</code></td>
-<td><code>/memory/facts/search</code></td>
-<td>Search normalized facts</td>
-</tr>
-<tr>
-<td><code>POST</code></td>
-<td><code>/memory/profile/get</code></td>
-<td>Return profile facts and a compact fact-based summary for a subject</td>
-</tr>
-<tr>
-<td><code>POST</code></td>
-<td><code>/memory/facts/supersede</code></td>
-<td>Mark a fact as superseded</td>
+<td>Answer every read intent with bounded cited evidence</td>
 </tr>
 <tr>
 <td><code>GET</code></td>
@@ -2248,7 +2218,10 @@ compatibility work is tracked in the <a href="../roadmap/">roadmap</a>.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="insert-payload">Insert Payload</h2>
+<p>Explicit imports, review, project administration, and diagnostic reads are
+operator workflows under <code>/operator/memory/*</code> or local CLI commands. They are
+not alternate agent-facing memory operations.</p>
+<h2 id="save-payload">Save Payload</h2>
 <p>If backend-generated IDs are enabled, omit <code>id</code> and let the server assign the
 canonical UUID. When the backend requires caller-supplied IDs, include an <code>id</code>:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
@@ -2262,7 +2235,8 @@ canonical UUID. When the backend requires caller-supplied IDs, include an <code>
 <span class="w">  </span><span class="nt">"metadata"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">"imported_at"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-05-17T00:00:00Z"</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"summary"</span><span class="p">:</span><span class="w"> </span><span class="s2">"User asked the assistant to remember a preference."</span><span class="p">,</span>
-<span class="w">    </span><span class="nt">"tags"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"preferences"</span><span class="p">]</span>
+<span class="w">    </span><span class="nt">"tags"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"preferences"</span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"save_intent"</span><span class="p">:</span><span class="w"> </span><span class="s2">"explicit_user_request"</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
@@ -2272,11 +2246,11 @@ raw <code>messages</code> and normalized facts remain the source of truth for an
 citations. The server also writes deterministic generated summaries for each
 conversation, its topics, and its project. Generated summaries are persisted
 separately from raw messages and facts; conversation summaries are exposed back
-under <code>metadata.generated_summary</code> for search, retrieve, and CLI display.
+under <code>metadata.generated_summary</code> in detailed answers and CLI display.
 The server also writes deterministic <code>metadata.auto_tags</code> and
 <code>metadata.tag_sources</code> from source, topics, entities, and fact predicates.
 Manual <code>metadata.tags</code> remain authoritative and are not overwritten.
-Search and ask <code>tags</code> filters match only explicit <code>metadata.tags</code>; generated
+Ask <code>tags</code> filters match only explicit <code>metadata.tags</code>; generated
 <code>auto_tags</code> support ranking and inspection, but are not filter values.
 For continuing source threads, clients may send <code>metadata.upstream_thread_id</code>
 or <code>metadata.thread_id</code>. The server preserves upstream IDs, derives
@@ -2286,24 +2260,20 @@ conversation UUID references.
 <code>metadata.save_intent</code> declares why a client is saving a conversation. Accepted
 values are <code>explicit_user_request</code>, <code>user_confirmed</code>, and <code>client_auto_save</code>.
 When <code>memory.insert_policy: require_save_intent</code> is configured, API and MCP
-inserts without an accepted marker are rejected before storage, vector indexing,
+saves without an accepted marker are rejected before storage, vector indexing,
 or fact extraction. When <code>memory.insert_policy: review_pending</code> is configured,
-unmarked inserts are stored with <code>metadata.memory_status: pending_review</code> and
-excluded from default retrieve, search, ask, fact, and profile reads until
-approved through <code>/memory/pending/approve</code> or the <code>memory_pending_approve</code> MCP
-tool. <code>/memory/pending/reject</code> and <code>memory_pending_reject</code> mark pending inserts
-as rejected.</p>
-<p>Conversation read operations accept <code>memory_status</code> to intentionally inspect
-review states. The default is <code>active</code>. Use <code>pending_review</code>, <code>rejected</code>, or
-<code>all</code> with <code>/memory/search</code>, <code>/memory/retrieve</code>, <code>/memory/ask</code>,
-<code>memory_search</code>, <code>memory_retrieve</code>, or <code>memory_ask</code> when reviewing held or
-rejected inserts.</p>
-<p>Store one complete conversation per insert. Do not split one thread into
+unmarked saves are stored with <code>metadata.memory_status: pending_review</code> and
+excluded from default answers until an authenticated operator approves or
+rejects them.</p>
+<p>The default read state is <code>active</code>. Authorized operators can intentionally
+inspect held or rejected memories through the operator surface.</p>
+<p>Store one complete conversation per save. Do not split one thread into
 multiple batch items. If an importer has many independent source conversations,
-it should call the existing single insert path once per source conversation while
+it should use the ingestion path once per source conversation while
 preserving each original thread/session boundary.</p>
-<h2 id="search-result-shape">Search Result Shape</h2>
-<p><code>/memory/search</code> returns ranked chunk matches in <code>results</code>. Each result includes:</p>
+<h2 id="internal-retrieval-shape">Internal Retrieval Shape</h2>
+<p>The internal retrieval engine returns ranked chunk matches in <code>results</code>. The
+hub uses this shape to construct cited <code>memory_ask</code> responses. Each result includes:</p>
 <ul>
 <li><code>id</code>: canonical conversation ID</li>
 <li><code>score</code>: the source provider's vector distance, retained for compatibility;
@@ -2315,18 +2285,17 @@ preserving each original thread/session boundary.</p>
 <li><code>conversation_score</code>: best score for that conversation among retrieved chunks</li>
 <li><code>conversation_match_count</code>: number of retrieved chunks from that conversation</li>
 </ul>
-<p>Search applies conservative conversation grouping before trimming to <code>top_k</code>, so
+<p>Retrieval applies conservative conversation grouping before trimming to <code>top_k</code>, so
 closely matched chunks from the same conversation can surface together without
 hiding strong unrelated matches.
 Use <code>result_mode=threads</code> to group matching conversations by <code>metadata.thread_id</code>.</p>
-<p>To save unfinished work for later, insert it as a normal memory with an RFC 3339
-<code>metadata.handoff_at</code> timestamp. Search or ask with <code>handoff_only=true</code> to limit
+<p>To save unfinished work for later, save it as a normal memory with an RFC 3339
+<code>metadata.handoff_at</code> timestamp. Ask with <code>handoff_only=true</code> to limit
 retrieval to these handoff-marked memories. Handoffs therefore use the same
 storage, indexing, permissions, and retrieval path as every other memory.</p>
-<p>MCP <code>memory_search</code> adds a <code>response_format</code> enum. The default,
-<code>response_format="concise"</code>, returns each row as matched chunk fields plus a
-small <code>citation</code> object with conversation ID, source, title, timestamp,
-thread ID, and generated summary text when available:</p>
+<p>Detailed ask evidence can include matched chunk fields plus a small <code>citation</code>
+object with conversation ID, source, title, timestamp, thread ID, and generated
+summary text when available:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"11111111-2222-4333-8444-555555555555"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"score"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span>
@@ -2343,14 +2312,12 @@ thread ID, and generated summary text when available:</p>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Use <code>response_format="detailed"</code> when an MCP client needs the full
+<p>Use <code>response_format="detailed"</code> when a client needs the full
 conversation envelope, generated-summary metadata, auto-tag provenance, and
 chunk manifests for audit or diagnostics.</p>
-<p>MCP <code>memory_retrieve</code> also accepts <code>response_format</code>. The default
-<code>response_format="concise"</code> returns a compact <code>memory</code> object with public recall
-fields, memory status, message count, and a small list of role/text messages.
-Use <code>response_format="detailed"</code> for the full redacted stored record. HTTP
-<code>/memory/retrieve</code> keeps the detailed administrative shape.</p>
+<p>Exact-record retrieval remains an internal strategy. Operator diagnostics can
+inspect the full redacted stored record without exposing a second public read
+operation to agents.</p>
 <h2 id="ask-result-shape">Ask Result Shape</h2>
 <p><code>/memory/ask</code> returns:</p>
 <ul>
@@ -2397,18 +2364,13 @@ without synthetic evidence fields.</p>
 chunks that fit the requested context budget. When budgeting is active, the
 response can include <code>context_tokens_used</code>, <code>chunks_selected</code>, <code>chunks_dropped</code>,
 and <code>tokenizer_used</code>.</p>
-<p>MCP <code>memory_retrieve</code>, <code>memory_ask</code>, <code>memory_fact_search</code>, and
-<code>memory_profile_get</code> support the same <code>response_format</code> enum as search.
-Concise ask responses are
+<p>MCP <code>memory_ask</code> supports concise and detailed response formats. Concise ask responses are
 answer-centric: they keep <code>answer</code>, <code>confidence</code>, <code>confidence_reason</code>,
 <code>answer_basis</code>, and small result/fact/citation counts, but omit full
 <code>citations</code>, <code>evidence</code>, <code>structured_evidence</code>, <code>provenance</code>, chunk result
-arrays, and token-budget diagnostics. Concise fact/profile reads deduplicate
-and limit fact rows to 10 by default, drop qualifiers, source message indexes,
-owner/project fields, and summary provenance while keeping fact display values,
-freshness, source quality, confidence, and supersession status. Use
-<code>response_format="detailed"</code> for the full evidence-rich answer and fact
-provenance.</p>
+arrays, and token-budget diagnostics. Use <code>response_format="detailed"</code> for the
+full evidence-rich answer and fact provenance. Fact and profile projections are
+selected internally instead of being exposed as separate agent tools.</p>
 <h2 id="cli">CLI</h2>
 <p>Use <code>python -m memory.cli</code> during development, or the packaged <code>aim</code> console
 script after installation.</p>
@@ -2751,27 +2713,27 @@ Markdown exports are presentation formats; use the documented JSONL backup for
 structured import.</p>
 <h3 id="multipart-http-imports">Multipart HTTP imports</h3>
 <p>Authenticated API clients can use the same registered parsers as the CLI with
-<code>POST /memory/import</code>. The request must be <code>multipart/form-data</code> with an
+<code>POST /operator/memory/import</code>. The request must be <code>multipart/form-data</code> with an
 explicit <code>parser</code> text field and one uploaded <code>file</code> part. The server never
 guesses a parser from the filename or media type, and the uploaded filename is
 metadata only: it is never opened as a server path or treated as a URL.</p>
 <p>JSON, JSONL, CSV, and speaker-labelled plain-text examples:</p>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/memory/import<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/operator/memory/import<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$MEMORY_API_TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"parser=opencode-session-json"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"file=@opencode-session.json;type=application/json"</span>
 
-curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/memory/import<span class="w"> </span><span class="se">\</span>
+curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/operator/memory/import<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$MEMORY_API_TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"parser=hermes-session-jsonl"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"file=@hermes-backup.jsonl;type=application/x-ndjson"</span>
 
-curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/memory/import<span class="w"> </span><span class="se">\</span>
+curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/operator/memory/import<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$MEMORY_API_TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"parser=copilot-activity-csv"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"file=@copilot-activity.csv;type=text/csv"</span>
 
-curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/memory/import<span class="w"> </span><span class="se">\</span>
+curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/operator/memory/import<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$MEMORY_API_TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"parser=manual"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"file=@transcript.txt;type=text/plain"</span>
@@ -2797,7 +2759,7 @@ seconds, or Unix milliseconds timestamps:</p>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/memory/import<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-fsS<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://127.0.0.1:8000/operator/memory/import<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer </span><span class="nv">$MEMORY_API_TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"parser=hermes-session-jsonl"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-F<span class="w"> </span><span class="s2">"file=@custom-hermes.jsonl;type=application/x-ndjson"</span><span class="w"> </span><span class="se">\</span>
@@ -2828,7 +2790,9 @@ python<span class="w"> </span>-m<span class="w"> </span>memory.cli<span class="w
 python<span class="w"> </span>-m<span class="w"> </span>memory.cli<span class="w"> </span>config-show<span class="w"> </span>--json
 python<span class="w"> </span>-m<span class="w"> </span>memory.cli<span class="w"> </span>storage-check<span class="w"> </span>--json
 </code></pre></div>
-<p>Authenticated clients can inspect visible project workspaces through <code>GET /memory/projects</code>, <code>GET /memory/projects/default</code>, <code>GET /memory/projects/{project_id}</code>, and the matching MCP project helper tools.</p>
+<p>Authenticated operators can inspect visible project workspaces through the
+operator API or local CLI. Agents pass a trusted, explicitly selected
+<code>project_id</code> to <code>memory_save</code> or <code>memory_ask</code> and do not enumerate projects.</p>
 <p>Local bearer-token and project administration is CLI-first. Token creation prints
 the raw bearer token once; token list and revoke commands only expose stable
 token ids and non-secret prefixes.</p>
@@ -2870,7 +2834,7 @@ clients; see <a href="../external_oidc/">External OIDC and Keycloak</a>.</p>
 <li><code>memory_save(conversation_json, project_id=None)</code></li>
 <li><code>memory_ask(question, top_k=5, max_context_tokens=None, result_mode="chunks", response_format="concise", source, date_from, date_to, tags, thread_id, handoff_only=false, project_id)</code></li>
 </ul>
-<p><code>memory_profile_get</code> returns <code>facts</code> plus a <code>summary</code> object. Its default
+<p>The internal profile projection returns facts plus a summary object. Its default
 concise projection keeps canonical direct-user and user-correction facts; use
 an explicit predicate or <code>source_quality</code> filter to include assistant statements
 or inferred topics. Detailed reads retain the complete timestamped fact history.
