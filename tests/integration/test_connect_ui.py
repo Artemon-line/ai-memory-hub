@@ -18,7 +18,7 @@ from joserfc import jwt
 from joserfc.jwk import RSAKey
 from starlette.requests import Request
 
-from memory.api import connect_service, external_oidc
+from memory.api import connect_oauth, connect_service, external_oidc
 from memory.api.connect_service import (
     IMPORT_HOOK_MATRIX,
     ClientVerificationStatus,
@@ -28,6 +28,7 @@ from memory.api.connect_service import (
     mcp_url_for_config,
     validate_import_hook_matrix,
 )
+from memory.api.http_json import HTTPJSONResponse
 from memory.api.server import create_app
 from memory.backend.metadata_store import SQLiteMetadataStore
 from memory.backend.vector_store import InMemoryVectorStore
@@ -167,50 +168,8 @@ def _approve_pending_authorization(browser: TestClient, callback: Any) -> Any:
     )
 
 
-class _OAuthHTTPResponse:
-    def __init__(self, payload: dict[str, object], *, status_code: int = 200) -> None:
-        self._payload = payload
-        self.status_code = status_code
-
-    def json(self) -> dict[str, object]:
-        return self._payload
-
-
 class _OAuthHTTPClient:
     token_requests: list[dict[str, object]] = []
-
-    def __init__(
-        self, *, id_token: str, jwks: dict[str, object] | None = None, post_status: int = 200
-    ) -> None:
-        self.id_token = id_token
-        self.jwks = jwks or {"keys": []}
-        self.post_status = post_status
-
-    async def __aenter__(self) -> "_OAuthHTTPClient":
-        return self
-
-    async def __aexit__(self, *_args: object) -> None:
-        return None
-
-    async def post(
-        self, _url: str, *, data: dict[str, object], headers: dict[str, str]
-    ) -> _OAuthHTTPResponse:
-        _ = headers
-        self.token_requests.append(dict(data))
-        return _OAuthHTTPResponse({"id_token": self.id_token}, status_code=self.post_status)
-
-    async def get(self, url: str, *, headers: dict[str, str]) -> _OAuthHTTPResponse:
-        _ = headers
-        if url == "https://accounts.google.com/.well-known/openid-configuration":
-            return _OAuthHTTPResponse(
-                {
-                    "issuer": "https://accounts.google.com",
-                    "jwks_uri": "https://accounts.google.com/oauth2/v3/certs",
-                }
-            )
-        if url == "https://accounts.google.com/oauth2/v3/certs":
-            return _OAuthHTTPResponse(self.jwks)
-        return _OAuthHTTPResponse({}, status_code=404)
 
 
 def _disable_google_exchange_override(client: TestClient) -> None:
@@ -218,14 +177,31 @@ def _disable_google_exchange_override(client: TestClient) -> None:
 
 
 def _install_oidc_httpx(monkeypatch, *, id_token: str, jwks: dict[str, object]) -> None:
-    import httpx
-
     _OAuthHTTPClient.token_requests = []
-    monkeypatch.setattr(
-        httpx,
-        "AsyncClient",
-        lambda *args, **kwargs: _OAuthHTTPClient(id_token=id_token, jwks=jwks),
-    )
+
+    async def request_json(
+        method: str,
+        url: str,
+        *,
+        data: dict[str, object] | None = None,
+        **_kwargs: object,
+    ) -> HTTPJSONResponse:
+        if method == "POST":
+            _OAuthHTTPClient.token_requests.append(dict(data or {}))
+            return HTTPJSONResponse(200, {"id_token": id_token})
+        if url == "https://accounts.google.com/.well-known/openid-configuration":
+            return HTTPJSONResponse(
+                200,
+                {
+                    "issuer": "https://accounts.google.com",
+                    "jwks_uri": "https://accounts.google.com/oauth2/v3/certs",
+                },
+            )
+        if url == "https://accounts.google.com/oauth2/v3/certs":
+            return HTTPJSONResponse(200, jwks)
+        return HTTPJSONResponse(404, None)
+
+    monkeypatch.setattr(connect_oauth, "request_json", request_json)
 
 
 def _signed_google_id_token(

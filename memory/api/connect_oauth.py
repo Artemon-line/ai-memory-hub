@@ -17,6 +17,7 @@ from memory.api.connect_service import (
     provider_callback_url,
     utc_after,
 )
+from memory.api.http_json import HTTPJSONError, request_json
 from memory.backend.errors import OAuthProviderStateQuotaExceeded
 from memory.config import HubConfig
 from memory.ingestion.base_agent import BaseIngestionAgent
@@ -160,33 +161,30 @@ class ConnectOAuthRegistry:
         if not provider_config.token_url:
             raise HTTPException(status_code=503, detail="OAuth token URL is not configured")
         try:
-            import httpx
+            token_request_data: dict[str, object] = {
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": provider_callback_url(self.config, provider),
+                "client_id": client_id,
+                "client_secret": client_secret,
+            }
+            if code_verifier:
+                token_request_data["code_verifier"] = code_verifier
+            response = await request_json(
+                "POST",
+                provider_config.token_url,
+                data=token_request_data,
+            )
         except ImportError as exc:
             raise HTTPException(
                 status_code=503,
                 detail="OAuth support requires installing the oauth optional extra",
             ) from exc
-        try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                token_request_data: dict[str, object] = {
-                    "grant_type": "authorization_code",
-                    "code": code,
-                    "redirect_uri": provider_callback_url(self.config, provider),
-                    "client_id": client_id,
-                    "client_secret": client_secret,
-                }
-                if code_verifier:
-                    token_request_data["code_verifier"] = code_verifier
-                response = await client.post(
-                    provider_config.token_url,
-                    data=token_request_data,
-                    headers={"Accept": "application/json"},
-                )
-        except httpx.HTTPError as exc:
+        except HTTPJSONError as exc:
             raise HTTPException(status_code=502, detail="OAuth token exchange failed") from exc
         if response.status_code >= 400:
             raise HTTPException(status_code=400, detail="OAuth token exchange was rejected")
-        payload = response.json()
+        payload = response.payload
         if isinstance(payload, dict):
             payload["nonce"] = nonce
             return payload
@@ -350,20 +348,17 @@ def _validate_oidc_time_claims(claims: dict[str, object]) -> None:
 
 async def _fetch_json(url: str) -> dict[str, object]:
     try:
-        import httpx
+        response = await request_json("GET", url)
     except ImportError as exc:
         raise HTTPException(
             status_code=503,
             detail="OAuth support requires installing the oauth optional extra",
         ) from exc
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.get(url, headers={"Accept": "application/json"})
-    except httpx.HTTPError as exc:
+    except HTTPJSONError as exc:
         raise HTTPException(status_code=502, detail="OAuth provider metadata request failed") from exc
     if response.status_code >= 400:
         raise HTTPException(status_code=502, detail="OAuth provider metadata request failed")
-    payload = response.json()
+    payload = response.payload
     if not isinstance(payload, dict):
         raise HTTPException(status_code=502, detail="OAuth provider metadata response was invalid")
     return payload
