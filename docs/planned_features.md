@@ -42,6 +42,37 @@ classification.
 - Optional encrypted backup and multi-device sync after local backup/restore and
   conflict semantics are proven.
 
+## Memory Workspace Lifecycle
+
+The memory workspace in [#351](https://github.com/Artemon-line/ai-memory-hub/issues/351)
+should make memory state and maintenance visible before adding advanced controls.
+The lifecycle is an authenticated workspace/operator workflow, not a new public
+OpenAI-compatible API or an expansion of the public MCP surface beyond
+`memory_save` and `memory_ask`.
+
+```mermaid
+flowchart LR
+    A["Inspect memory state"] --> B{"Ready?"}
+    B -->|"No"| C["Start index job"]
+    C --> D["Observe progress"]
+    D --> E["Create scoped context"]
+    B -->|"Yes"| E
+    E --> F["Ask or diagnose retrieval"]
+    F --> G["Release context"]
+```
+
+| Phase | Workspace outcome | Tracking issue |
+| --- | --- | --- |
+| 1. Inspect and index | Show redacted readiness and compatibility state, then run bounded reindex jobs with observable progress. | [#423](https://github.com/Artemon-line/ai-memory-hub/issues/423) |
+| 2. Scoped contexts | Create authorized, read-only, expiring retrieval contexts that provide useful mount/unmount semantics without physically mounting storage. | [#424](https://github.com/Artemon-line/ai-memory-hub/issues/424) |
+| 3. Query diagnostics | Explain cited candidates, normalized ranking influences, filters, and token-budget decisions inside an explicit context. | [#425](https://github.com/Artemon-line/ai-memory-hub/issues/425) |
+
+These phases must preserve immutable source memory, current authorization,
+project isolation, quarantine, redaction, audit boundaries, provider-neutral
+behavior, and secret-safe telemetry. Releasing a context never deletes memory,
+and diagnostic querying never exposes raw embeddings or provider-native query
+interfaces.
+
 Local-first behavior, explicit authorization, immutable evidence, redaction,
 provider-neutral contracts, and deterministic fallbacks remain constraints for
 all future work.
