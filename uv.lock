@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
@@ -123,7 +123,7 @@ requires-dist = [
     { name = "opentelemetry-instrumentation-requests", marker = "extra == 'observability'", specifier = ">=0.66b1" },
     { name = "opentelemetry-sdk", marker = "extra == 'observability'", specifier = ">=1.45.0" },
     { name = "pg8000", marker = "extra == 'postgres'", specifier = ">=1.31.6" },
-    { name = "pinecone", marker = "extra == 'pinecone'", specifier = ">=10.2.0" },
+    { name = "pinecone", marker = "extra == 'pinecone'", specifier = ">=11.1.0" },
     { name = "pydantic", specifier = ">=2.14.1" },
     { name = "pymilvus", marker = "extra == 'milvus'", specifier = ">=3.0.2" },
     { name = "pymongo", marker = "extra == 'mongodb'", specifier = ">=4.20.3" },
@@ -965,8 +965,8 @@ name = "httpcore2"
 version = "2.18.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "h11", marker = "sys_platform != 'emscripten'" },
-    { name = "truststore", marker = "sys_platform != 'emscripten'" },
+    { name = "h11" },
+    { name = "truststore" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/b0/7d/326e14a6cefea596280dabd176cdd5c3dc81eb26e5df68105b74c6015661/httpcore2-2.18.2.tar.gz", hash = "sha256:a794e9d7aecebfa87b67cb0d1b4db07eb307ffb7775c6c95c7f9de2e7b1c791d", size = 72949, upload-time = "2026-12-23T19:01:52.039Z" }
 wheels = [
@@ -1977,23 +1977,22 @@ wheels = [
 
 [[package]]
 name = "pinecone"
-version = "10.2.0"
+version = "11.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
     { name = "httpx", extra = ["http2"] },
     { name = "msgspec" },
-    { name = "orjson" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f1/a2/ca569e4885680a38955c21742efc2fd5a9087c59acbc5d1349c569f93ec4/pinecone-10.2.0.tar.gz", hash = "sha256:747d646579db7315fc5a6689336d9d22406c2674163d02c511d5fb39ab1d7744", size = 550593, upload-time = "2026-10-23T18:49:18.693Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b0/d4/365db594a77425a6f84a74f08ab19e1fb7824fdbf7e2851397b109aa0b85/pinecone-11.1.0.tar.gz", hash = "sha256:ac2409ceaf704c67ab81ca211f2667643a5ea926c1a24627310a32c93a71fd05", size = 638787, upload-time = "2026-12-18T22:41:48.446Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/90/16/bf37f769767576ce2704974b7b972a235d186ba56516bd3f5c9e65f80dca/pinecone-10.2.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:c597303da794a0b6c273f675b52fc8f2d071ba4bde79570600afea73c5d366bc", size = 3079315, upload-time = "2026-10-23T18:49:03.864Z" },
-    { url = "https://files.pythonhosted.org/packages/b5/75/c153c2df72c3046abcc96d03452a66c86414fe69f20469f222b059115ddc/pinecone-10.2.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:abcc0bd4b0f1a695b70049220ead80cc9ce3736d7c06708b9a21772ccf09294f", size = 3061748, upload-time = "2026-10-23T18:49:06.276Z" },
-    { url = "https://files.pythonhosted.org/packages/87/3e/f646b2f2a59e5bd2b7d4fb6372d7b12a85b25758702758869546e717d3e5/pinecone-10.2.0-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:445ef65017bbc38e94c0246e1a76ea318f51e997494d1072bcc7921a4c99fd73", size = 3384230, upload-time = "2026-10-23T18:49:08.219Z" },
-    { url = "https://files.pythonhosted.org/packages/80/0d/9e2a3c5e24496912188df1242915a9d75832aff9ab43818ea27a596052da/pinecone-10.2.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:6b18f222f9d54a7310fc6c9d3a979d7531cc0e325fa18b6b1f5ad094e30ad48f", size = 3321854, upload-time = "2026-10-23T18:49:10.394Z" },
-    { url = "https://files.pythonhosted.org/packages/db/99/23ca15017b1bb404f533de8c2daae769330803fa8c7e9c91e595c0eb25c1/pinecone-10.2.0-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:62fefd39f6c04d24090db9a29f05ad03570618b93e77b194d576727537d4c794", size = 3561383, upload-time = "2026-10-23T18:49:12.457Z" },
-    { url = "https://files.pythonhosted.org/packages/b0/7e/2024afc94a910a685456b8b00cc6060a3866860f03778929f9f7b0624df2/pinecone-10.2.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:4aeaa49cea93a0ac4ec754d9619b0c89bf5e151680b0e76445bfa2e47181b9ad", size = 3602036, upload-time = "2026-10-23T18:49:14.437Z" },
-    { url = "https://files.pythonhosted.org/packages/a2/f6/cec6f8efaa1e30e17ecbd6fd02094980b1ec650b98ed6569d4416e6dd304/pinecone-10.2.0-cp310-abi3-win_amd64.whl", hash = "sha256:b09a4eb11df6fdf50fb825f2f6f2bcd6dce6bfdaeab09c683e48d7a98c4fd339", size = 2958370, upload-time = "2026-10-23T18:49:16.637Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/e8/4a1a2d6c5d30f1c181321b80f19a6fc19c42eea632efa8b4a48f467a720b/pinecone-11.1.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:022aeacd59958d100f11b817a15208d793d86aab97dd9cf8c050e1ee68fc3597", size = 3346024, upload-time = "2026-12-18T22:41:35.411Z" },
+    { url = "https://files.pythonhosted.org/packages/19/6b/01e242f338747bfedeb62ad19ab0ca5bba26ac3f5fb7e4c29c664212c871/pinecone-11.1.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:52c4f7c89507eaaf44aab63bed0cd13b5cf9c042f62196c89d1eadbe79bdc9b2", size = 3349729, upload-time = "2026-12-18T22:41:37.514Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/1c/2ac30d10d86736ea8b628708247602b0142d0f05ce38f99b5630505d5f25/pinecone-11.1.0-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:430ade40b6be7bbe070f1c9d994727cd8345cfec0dcb03ec4b946e0f7be87c6d", size = 3690102, upload-time = "2026-12-18T22:41:41.224Z" },
+    { url = "https://files.pythonhosted.org/packages/e0/11/8058a42d6bc1b8be8b06d4b7d27025d7dad33cd6e87ea1182a0db8fb33a0/pinecone-11.1.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:fffd9c2f41287d6536a955e6f350b06f4de7653f7cdfaf814e4859c5189247ff", size = 3618572, upload-time = "2026-12-18T22:41:42.631Z" },
+    { url = "https://files.pythonhosted.org/packages/09/d0/f146133e5ece78e05decec6714f8eec20fa9c1cea8bf8b15ee782b2c34f7/pinecone-11.1.0-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:808cea9a115fd0d38f01839a1bdcc72ddd189c4d24bed81f1a5eee534ac2511f", size = 3867444, upload-time = "2026-12-18T22:41:44.141Z" },
+    { url = "https://files.pythonhosted.org/packages/03/19/195eb1f86d1427dac300ba875c39e1ebc4e20bda8352515019f45d29b0ce/pinecone-11.1.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:8669030e64ec057e6d21cf394e186de05a596fdf7048ca46eb25a3c35e20f595", size = 3910251, upload-time = "2026-12-18T22:41:45.648Z" },
+    { url = "https://files.pythonhosted.org/packages/7a/a6/1539933ab624c4ecd94c558a697fad9cccb219c4f41000cc6b3a323b686d/pinecone-11.1.0-cp310-abi3-win_amd64.whl", hash = "sha256:f7972ebe7d9eb63b40a07180657e81e60c010bb8906d4de19dd2de0346efbb2e", size = 3272176, upload-time = "2026-12-18T22:41:47.06Z" },
 ]
 
 [[package]]
