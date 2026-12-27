@@ -923,6 +923,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#memory-workspace-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory Workspace Lifecycle
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1369,6 +1380,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#memory-workspace-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory Workspace Lifecycle
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1431,6 +1453,51 @@ classification.</p>
 <li>Optional encrypted backup and multi-device sync after local backup/restore and
   conflict semantics are proven.</li>
 </ul>
+<h2 id="memory-workspace-lifecycle">Memory Workspace Lifecycle</h2>
+<p>The memory workspace in <a href="https://github.com/Artemon-line/ai-memory-hub/issues/351">#351</a>
+should make memory state and maintenance visible before adding advanced controls.
+The lifecycle is an authenticated workspace/operator workflow, not a new public
+OpenAI-compatible API or an expansion of the public MCP surface beyond
+<code>memory_save</code> and <code>memory_ask</code>.</p>
+<pre class="mermaid"><code>flowchart LR
+    A["Inspect memory state"] --&gt; B{"Ready?"}
+    B --&gt;|"No"| C["Start index job"]
+    C --&gt; D["Observe progress"]
+    D --&gt; E["Create scoped context"]
+    B --&gt;|"Yes"| E
+    E --&gt; F["Ask or diagnose retrieval"]
+    F --&gt; G["Release context"]</code></pre>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Workspace outcome</th>
+<th>Tracking issue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Inspect and index</td>
+<td>Show redacted readiness and compatibility state, then run bounded reindex jobs with observable progress.</td>
+<td><a href="https://github.com/Artemon-line/ai-memory-hub/issues/423">#423</a></td>
+</tr>
+<tr>
+<td>2. Scoped contexts</td>
+<td>Create authorized, read-only, expiring retrieval contexts that provide useful mount/unmount semantics without physically mounting storage.</td>
+<td><a href="https://github.com/Artemon-line/ai-memory-hub/issues/424">#424</a></td>
+</tr>
+<tr>
+<td>3. Query diagnostics</td>
+<td>Explain cited candidates, normalized ranking influences, filters, and token-budget decisions inside an explicit context.</td>
+<td><a href="https://github.com/Artemon-line/ai-memory-hub/issues/425">#425</a></td>
+</tr>
+</tbody>
+</table>
+<p>These phases must preserve immutable source memory, current authorization,
+project isolation, quarantine, redaction, audit boundaries, provider-neutral
+behavior, and secret-safe telemetry. Releasing a context never deletes memory,
+and diagnostic querying never exposes raw embeddings or provider-native query
+interfaces.</p>
 <p>Local-first behavior, explicit authorization, immutable evidence, redaction,
 provider-neutral contracts, and deterministic fallbacks remain constraints for
 all future work.</p>
