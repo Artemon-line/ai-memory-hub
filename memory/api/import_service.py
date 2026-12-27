@@ -5,6 +5,7 @@ from typing import Any
 
 from fastapi import Request
 from starlette.datastructures import FormData, UploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.formparsers import MultiPartException
 
 from memory.importers.registry import get_importer
@@ -209,7 +210,7 @@ async def _parse_form(request: Request, body: bytes) -> FormData:
             max_fields=4,
             max_part_size=MAX_SCHEMA_BYTES,
         )
-    except (MultiPartException, ValueError) as exc:
+    except (MultiPartException, StarletteHTTPException, ValueError) as exc:
         raise ImportRequestError(400, "malformed multipart body") from exc
 
 
