@@ -44,6 +44,15 @@ def test_opencode_export_round_trips_through_hub(tmp_path: Path) -> None:
                         "models": {CHAT_MODEL: {"name": CHAT_MODEL}},
                     }
                 },
+                "agent": {
+                    "memory-smoke": {
+                        "mode": "primary",
+                        "model": f"ollama/{CHAT_MODEL}",
+                        "steps": 1,
+                        "prompt": "Answer the user directly without using tools.",
+                        "tools": {"*": False},
+                    }
+                },
             }
         ),
         encoding="utf-8",
@@ -66,6 +75,8 @@ def test_opencode_export_round_trips_through_hub(tmp_path: Path) -> None:
         "json",
         "--model",
         f"ollama/{CHAT_MODEL}",
+        "--agent",
+        "memory-smoke",
         "--title",
         "OpenCode export importer smoke",
         prompt,
