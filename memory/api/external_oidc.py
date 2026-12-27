@@ -7,6 +7,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, cast
 
+from memory.api.http_json import HTTPJSONError, request_json
 from memory.config import OIDCResourceServerConfig
 
 _MAX_PROVIDER_SUBJECT_LENGTH = 255
@@ -220,14 +221,11 @@ async def _fetch_json(url: str) -> dict[str, object] | None:
     if not _safe_oidc_url(url):
         return None
     try:
-        import httpx
-
-        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
-            response = await client.get(url, headers={"Accept": "application/json"})
+        response = await request_json("GET", url)
         if response.status_code >= 400:
             return None
-        payload = response.json()
-    except Exception:
+        payload = response.payload
+    except (HTTPJSONError, ImportError):
         return None
     return payload if isinstance(payload, dict) else None
 
