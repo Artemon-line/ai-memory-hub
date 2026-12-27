@@ -28,13 +28,13 @@ RUN apt-get update && \
       libpcre2-8-0=10.46-1~deb13u3 \
       libsmartcols1=2.41.5-0+deb13u1 \
       libsqlite3-0=3.46.1-7+deb13u2 \
-      libssl3t64=3.5.7-1~deb13u3 \
+      libssl3t64=3.5.10-1~deb13u1 \
       libzstd1=1.5.7+dfsg-1+deb13u1 \
       libuuid1=2.41.5-0+deb13u1 \
       login=1:4.16.0-2+really2.41.5-0+deb13u1 \
       mount=2.41.5-0+deb13u1 \
-      openssl=3.5.7-1~deb13u3 \
-      openssl-provider-legacy=3.5.7-1~deb13u3 \
+      openssl=3.5.10-1~deb13u1 \
+      openssl-provider-legacy=3.5.10-1~deb13u1 \
       perl-base=5.40.1-6+deb13u1 \
       util-linux=2.41.5-0+deb13u1 \
       zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 && \

@@ -116,7 +116,7 @@ jobs:
         run: uv sync --dev
 
       - name: Install pinned OpenCode CLI
-        run: npm install --global opencode-ai@1.18.34
+        run: npm install --global opencode-ai@1.19.6
 
       - name: Start pinned Ollama container
         run: |
