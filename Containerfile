@@ -23,6 +23,8 @@ RUN apt-get update && \
       gzip=1.13-1+deb13u1 \
       libblkid1=2.41.5-0+deb13u1 \
       libapt-pkg7.0=3.0.4 \
+      libc-bin=2.41-12+deb13u6 \
+      libc6=2.41-12+deb13u6 \
       liblastlog2-2=2.41.5-0+deb13u1 \
       libmount1=2.41.5-0+deb13u1 \
       libpcre2-8-0=10.46-1~deb13u3 \
@@ -32,9 +34,11 @@ RUN apt-get update && \
       libzstd1=1.5.7+dfsg-1+deb13u1 \
       libuuid1=2.41.5-0+deb13u1 \
       login=1:4.16.0-2+really2.41.5-0+deb13u1 \
+      login.defs=1:4.17.5-0+deb13u1 \
       mount=2.41.5-0+deb13u1 \
       openssl=3.5.10-1~deb13u1 \
       openssl-provider-legacy=3.5.10-1~deb13u1 \
+      passwd=1:4.17.5-0+deb13u1 \
       perl-base=5.40.1-6+deb13u1 \
       util-linux=2.41.5-0+deb13u1 \
       zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 && \

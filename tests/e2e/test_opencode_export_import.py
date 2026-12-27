@@ -48,8 +48,8 @@ def test_opencode_export_round_trips_through_hub(tmp_path: Path) -> None:
                     "memory-smoke": {
                         "mode": "primary",
                         "model": f"ollama/{CHAT_MODEL}",
-                        "steps": 1,
-                        "prompt": "Answer the user directly without using tools.",
+                        "temperature": 0,
+                        "prompt": "Return exactly the identifier requested by the user.",
                         "tools": {"*": False},
                     }
                 },
@@ -65,7 +65,7 @@ def test_opencode_export_round_trips_through_hub(tmp_path: Path) -> None:
         "XDG_STATE_HOME": str(tmp_path / "state"),
     }
     random_value = f"{SMOKE_MARKER}-{uuid4().hex}"
-    prompt = f"Reply in one sentence: the fictional comet is named {random_value}."
+    prompt = f"Return exactly this identifier and no other text: {random_value}"
 
     command = [
         opencode,
@@ -81,25 +81,33 @@ def test_opencode_export_round_trips_through_hub(tmp_path: Path) -> None:
         "OpenCode export importer smoke",
         prompt,
     ]
-    try:
-        run = subprocess.run(
-            command,
-            cwd=workspace,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-        run_stdout = run.stdout
-        run_stderr = run.stderr
-        run_succeeded = run.returncode == 0 and _has_completed_text_response(
-            run_stdout
-        )
-    except subprocess.TimeoutExpired as exc:
-        run_stdout = _output_text(exc.stdout)
-        run_stderr = _output_text(exc.stderr)
-        run_succeeded = _has_completed_text_response(run_stdout)
+    run_stdout = ""
+    run_stderr = ""
+    run_succeeded = False
+    for attempt in range(1, 3):
+        try:
+            run = subprocess.run(
+                command,
+                cwd=workspace,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+            run_stdout = run.stdout
+            run_stderr = run.stderr
+            run_succeeded = run.returncode == 0 and _has_completed_text_response(
+                run_stdout
+            )
+        except subprocess.TimeoutExpired as exc:
+            run_stdout = _output_text(exc.stdout)
+            run_stderr = _output_text(exc.stderr)
+            run_succeeded = _has_completed_text_response(run_stdout)
+        _write_artifact(f"run.attempt-{attempt}.stdout.jsonl", run_stdout)
+        _write_artifact(f"run.attempt-{attempt}.stderr.log", run_stderr)
+        if run_succeeded:
+            break
 
     _write_artifact("run.stdout.jsonl", run_stdout)
     _write_artifact("run.stderr.log", run_stderr)

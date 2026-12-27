@@ -133,9 +133,13 @@ def test_containerfile_installs_project_after_copying_package() -> None:
     assert 'CMD ["/app/.venv/bin/aim", "serve", "--host", "0.0.0.0", "--port", "8000"]' in containerfile
     assert 'CMD ["uv", "run", "aim"' not in containerfile
     for package_pin in (
+        "libc-bin=2.41-12+deb13u6",
+        "libc6=2.41-12+deb13u6",
         "libssl3t64=3.5.10-1~deb13u1",
+        "login.defs=1:4.17.5-0+deb13u1",
         "openssl=3.5.10-1~deb13u1",
         "openssl-provider-legacy=3.5.10-1~deb13u1",
+        "passwd=1:4.17.5-0+deb13u1",
     ):
         assert package_pin in containerfile
 
