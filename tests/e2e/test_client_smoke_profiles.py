@@ -451,7 +451,7 @@ def test_ollama_chat_completion_smoke() -> None:
                         "content": "Reply briefly to confirm chat completion is available.",
                     }
                 ],
-                "max_tokens": 8,
+                "max_tokens": 64,
                 "temperature": 0,
             }
         ).encode("utf-8"),
