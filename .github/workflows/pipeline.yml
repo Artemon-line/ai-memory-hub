@@ -148,7 +148,7 @@ jobs:
         run: |
           docker exec ollama-ci ollama pull nomic-embed-text
           docker exec ollama-ci ollama pull qwen2.5:0.5b
-          docker exec ollama-ci ollama pull lfm3@sha256:8a9ea6bbaf121a53ebca73baf1661142ab87f477d5575cd6061fc6990c217d8a
+          docker exec ollama-ci ollama pull lfm3:1.7b-q4_K_M
 
       - name: Run E2E tests
         env:
