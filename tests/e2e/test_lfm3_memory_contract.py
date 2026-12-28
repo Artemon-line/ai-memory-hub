@@ -41,7 +41,7 @@ def _tool_schemas(tools: list[Any]) -> list[dict[str, Any]]:
             "function": {
                 "name": tool.name,
                 "description": tool.description or "",
-                "parameters": tool.inputSchema,
+                "parameters": tool.input_schema,
             },
         }
         for tool in tools
@@ -254,8 +254,10 @@ async def test_lfm3_uses_the_two_operation_memory_contract() -> None:
                 raise
 
         save_prompt = (
-            "Save this memory exactly once: the LFM3 save marker is cobalt-sunrise-42. "
-            "Store it as a user message from source manual."
+            "Save this memory exactly once. Call memory_save with conversation_json set to "
+            "this complete object: source=manual, timestamp=2026-12-28T12:00:00Z, "
+            "metadata.save_intent=explicit_user_request, and messages containing one "
+            "user message with text cobalt-sunrise-42. Do not omit metadata or messages."
         )
         try:
             _, save_calls = await _call_save_model_once(
