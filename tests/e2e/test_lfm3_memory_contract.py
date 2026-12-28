@@ -18,7 +18,7 @@ from mcp.types import TextContent
 OLLAMA_BASE_URL = os.getenv("AMH_OLLAMA_BASE_URL", "http://localhost:11434")
 LFM3_MODEL = os.getenv(
     "AMH_LFM3_MODEL",
-    "lfm3@sha256:8a9ea6bbaf121a53ebca73baf1661142ab87f477d5575cd6061fc6990c217d8a",
+    "lfm3:1.7b-q4_K_M",
 )
 ARTIFACT_DIR = Path(os.getenv("AMH_LFM3_ARTIFACT_DIR", "artifacts/lfm3-e2e"))
 
