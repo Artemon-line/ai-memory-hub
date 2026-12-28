@@ -92,6 +92,7 @@ jobs:
     env:
       OLLAMA_IMAGE: >-
         mirror.gcr.io/ollama/ollama:0.40.26@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+      OLLAMA_CACHE_DIR: ${{ runner.temp }}/ollama
 
     steps:
       - name: Checkout
@@ -118,6 +119,17 @@ jobs:
       - name: Install pinned OpenCode CLI
         run: npm install --global opencode-ai@1.19.6
 
+      - name: Prepare Ollama model cache
+        run: mkdir -p "$OLLAMA_CACHE_DIR"
+
+      - name: Cache Ollama models
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ runner.temp }}/ollama
+          key: ${{ runner.os }}-ollama-models-0.40.26-lfm3-1.7b-q4_K_M-nomic-embed-text
+          restore-keys: |
+            ${{ runner.os }}-ollama-models-0.40.26-
+
       - name: Start pinned Ollama container
         run: |
           for attempt in 1 2 3; do
@@ -132,6 +144,7 @@ jobs:
           docker run -d \
             --name ollama-ci \
             -p 127.0.0.1:11434:11434 \
+            -v "$OLLAMA_CACHE_DIR:/root/.ollama" \
             "$OLLAMA_IMAGE"
           for i in {1..10}; do
             if curl -fsS http://127.0.0.1:11434/api/version; then
