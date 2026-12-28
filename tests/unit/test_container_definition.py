@@ -547,8 +547,8 @@ def test_e2e_ollama_uses_pinned_container_instead_of_install_script() -> None:
 
     assert "curl -fsSL https://ollama.com/install.sh" not in workflow
     assert "OLLAMA_IMAGE: >-" in workflow
-    assert "ollama/ollama:0.22.1@sha256:" in workflow
-    assert "3ca37ec2b9cb6341b62554074205c616778fe98abcf9e4fc50361b79a07407ae" in workflow
+    assert "ollama/ollama:0.40.26@sha256:" in workflow
+    assert "668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5" in workflow
     assert "docker run -d" in workflow
     assert "docker exec ollama-ci ollama pull nomic-embed-text" in workflow
     assert "docker rm -f ollama-ci" in workflow
