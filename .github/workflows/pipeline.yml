@@ -86,7 +86,7 @@ jobs:
           if-no-files-found: warn
 
   e2e:
-    name: E2E Scenario (Ollama)
+    name: E2E Scenario (Ollama + LFM3)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -148,11 +148,15 @@ jobs:
         run: |
           docker exec ollama-ci ollama pull nomic-embed-text
           docker exec ollama-ci ollama pull qwen2.5:0.5b
+          docker exec ollama-ci ollama pull lfm3@sha256:8a9ea6bbaf121a53ebca73baf1661142ab87f477d5575cd6061fc6990c217d8a
 
       - name: Run E2E tests
         env:
           PYTHONHASHSEED: '0'
           AMH_RUN_OPENCODE_SMOKE: '1'
+          AMH_RUN_LFM3_E2E: '1'
+          AMH_LFM3_MODEL: lfm3@sha256:8a9ea6bbaf121a53ebca73baf1661142ab87f477d5575cd6061fc6990c217d8a
+          AMH_LFM3_ARTIFACT_DIR: artifacts/lfm3-e2e
           AMH_OLLAMA_CHAT_MODEL: qwen2.5:0.5b
           AMH_OPENCODE_SMOKE_ARTIFACT_DIR: artifacts/opencode-export-smoke
         run: |
@@ -200,6 +204,14 @@ jobs:
         with:
           name: opencode-export-smoke
           path: artifacts/opencode-export-smoke
+          if-no-files-found: warn
+
+      - name: Upload LFM3 diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: lfm3-e2e-diagnostics
+          path: artifacts/lfm3-e2e
           if-no-files-found: warn
 
       - name: Stop Ollama
