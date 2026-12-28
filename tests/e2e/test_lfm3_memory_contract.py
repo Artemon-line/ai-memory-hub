@@ -147,6 +147,12 @@ async def _call_save_model_once(
     prompt: str,
     schemas: list[dict[str, Any]],
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    save_schema = [
+        schema
+        for schema in schemas
+        if schema.get("function", {}).get("name") == "memory_save"
+    ]
+    assert len(save_schema) == 1, "memory_save schema was not advertised"
     response = _chat_with_tools(
         [
             {
@@ -158,7 +164,7 @@ async def _call_save_model_once(
             },
             {"role": "user", "content": prompt},
         ],
-        schemas,
+        save_schema,
     )
     calls = _tool_calls(response)
     assert len(calls) == 1, f"Expected exactly one save tool call, got {calls!r}"
