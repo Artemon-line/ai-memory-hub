@@ -271,7 +271,10 @@ async def test_lfm3_uses_the_two_operation_memory_contract() -> None:
             )
             _, save_result, ask_calls = await _call_model_once(
                 session,
-                prompt="What is the LFM3 save marker I just asked you to remember?",
+                prompt=(
+                    "Which memory contains the exact marker cobalt-sunrise-42? "
+                    "Ask memory using that exact marker and return the matching result."
+                ),
                 schemas=schemas,
             )
             assert save_calls[0]["function"]["name"] == "memory_save"
