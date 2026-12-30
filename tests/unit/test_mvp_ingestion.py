@@ -1244,7 +1244,6 @@ def test_http_embedding_provider_uses_openai_compatible_endpoint(
         assert json.loads(request.data.decode("utf-8")) == {
             "model": "nomic-embed-text",
             "input": ["alpha", "beta"],
-            "dimensions": 3,
         }
         return FakeEmbeddingHTTPResponse(
             {
@@ -1605,6 +1604,37 @@ def test_token_chunking_splits_long_messages_with_overlap() -> None:
     assert {chunk[IndexChunkField.INDEX_STATE.value] for chunk in index_chunks} == {
         IndexState.INDEXED.value
     }
+
+
+def test_message_chunking_splits_long_messages_without_crossing_boundaries() -> None:
+    metadata, vectors = _configure_stubs(
+        chunking_strategy="message",
+        chunking_max_tokens=3,
+        chunking_overlap_tokens=1,
+    )
+    conversation = _valid_conversation()
+    conversation["messages"] = [
+        {"role": "user", "text": "alpha beta gamma delta epsilon"},
+        {"role": "assistant", "text": "zeta eta theta iota"},
+    ]
+
+    result = mvp_ingestion.ingest_messages(conversation)
+
+    assert result["embedded_chunks"] == 4
+    assert [row["text"] for row in vectors.rows] == [
+        "alpha beta gamma",
+        "gamma delta epsilon",
+        "zeta eta theta",
+        "theta iota",
+    ]
+    stored = metadata.by_id["d9fd4c95-9cb3-4fd5-b967-3027f8863210"]
+    index_chunks = stored["metadata"][MetadataField.INDEX_CHUNKS.value]
+    assert [chunk[IndexChunkField.ROLE.value] for chunk in index_chunks] == [
+        "user",
+        "user",
+        "assistant",
+        "assistant",
+    ]
 
 
 def test_token_chunking_append_continues_chunk_indexes() -> None:

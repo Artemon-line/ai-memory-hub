@@ -179,7 +179,6 @@ class HttpEmbeddingProvider:
         payload = {
             "model": self.embedding_model,
             "input": texts,
-            "dimensions": self.dimension,
         }
         request = urllib.request.Request(
             f"{self.base_url}/embeddings",
@@ -1576,7 +1575,6 @@ def chunk_selected_messages(
         text = str(message["text"])
         token_windows = _message_token_windows(
             text,
-            strategy=runtime.chunking_strategy,
             max_tokens=runtime.chunking_max_tokens,
             overlap_tokens=runtime.chunking_overlap_tokens,
             encoding=runtime.tokenizer_encoding,
@@ -1604,13 +1602,10 @@ def chunk_selected_messages(
 def _message_token_windows(
     text: str,
     *,
-    strategy: str,
     max_tokens: int,
     overlap_tokens: int,
     encoding: str,
 ) -> list[str]:
-    if strategy == "message":
-        return [text]
     if overlap_tokens >= max_tokens:
         raise ValueError("chunking.overlap_tokens must be less than chunking.max_tokens")
     return split_token_windows(
