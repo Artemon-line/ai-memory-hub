@@ -1395,6 +1395,9 @@ by input count and serialized UTF-8 JSON input-array bytes. Ingestion processes
 the batches in source order and does not write any vectors until every batch
 succeeds. Reduce the limits for stricter provider quotas; increase them only
 within the validated configuration bounds supported by the remote endpoint.
+If a provider still rejects an input as too long, the hub retries that input with
+smaller windows using a bounded server-side recovery path. Other provider errors
+are returned normally, and recovery exhaustion produces an actionable failure.
 
 `metadata_schema_versions` means "this app build supports these metadata store
 schema versions." It is an array so future rolling migrations can temporarily

@@ -1374,6 +1374,72 @@ def test_embed_chunks_uses_provider_batch_limits_and_preserves_mapping() -> None
     ]
 
 
+def test_embed_chunks_recovers_from_provider_input_length_errors() -> None:
+    class LengthLimitedEmbedder:
+        dimension = 2
+        max_batch_size = 8
+
+        def __init__(self) -> None:
+            self.calls: list[list[str]] = []
+
+        def embed_texts(self, texts: list[str]) -> list[list[float]]:
+            self.calls.append(list(texts))
+            if any(len(text) > 12 for text in texts):
+                raise RuntimeError("Embedding endpoint returned HTTP 400: input too long")
+            return [[float(len(text)), float(index)] for index, text in enumerate(texts)]
+
+    embedder = LengthLimitedEmbedder()
+    metadata = StubMetadataStore()
+    conversation = {
+        "id": "11111111-2222-4333-8444-555555555555",
+        "metadata": {
+            "index_chunks": [
+                {
+                    "chunk_id": "chunk-0",
+                    "chunk_index": 0,
+                    "message_hash": "hash-0",
+                    "role": "user",
+                    "text": "alpha beta gamma delta",
+                    "index_state": "pending_index",
+                }
+            ]
+        },
+    }
+    chunks = [
+        {
+            "chunk_id": "chunk-0",
+            "chunk_index": 0,
+            "message_hash": "hash-0",
+            "role": "user",
+            "text": "alpha beta gamma delta",
+        }
+    ]
+    mvp_ingestion.configure_runtime(
+        runtime=mvp_ingestion.RuntimeDependencies(
+            embedding_provider=embedder,
+            metadata_store=metadata,
+            vector_store=StubVectorStore(),
+            health_state={"embedding": {"provider": "test", "model": "limited"}},
+            chunking_overlap_tokens=0,
+        )
+    )
+
+    embeddings = mvp_ingestion.embed_chunks(chunks, conversation=conversation)
+
+    assert embedder.calls == [
+        ["alpha beta gamma delta"],
+        ["alpha beta"],
+        ["gamma delta"],
+    ]
+    assert [chunk["text"] for chunk in chunks] == ["alpha beta", "gamma delta"]
+    assert [row["text"] for row in embeddings] == ["alpha beta", "gamma delta"]
+    assert [chunk["text"] for chunk in conversation["metadata"]["index_chunks"]] == [
+        "alpha beta",
+        "gamma delta",
+    ]
+    assert metadata.by_id[conversation["id"]] is conversation
+
+
 def test_embed_chunks_rejects_one_input_above_provider_byte_limit() -> None:
     embedder = StubEmbedder()
     embedder.max_batch_size = 2
