@@ -397,7 +397,7 @@ def test_ingest_messages_success() -> None:
     stored = metadata.by_id["d9fd4c95-9cb3-4fd5-b967-3027f8863210"]
     assert stored["messages"][0]["hash"].startswith("sha256:")
     assert stored["metadata"]["conversation_hash"].startswith("sha256:")
-    assert stored["metadata"]["updated_at"].startswith("2026-")
+    assert stored["metadata"]["updated_at"].startswith(f"{datetime.now(UTC).year}-")
 
 
 def test_ingest_messages_quarantines_secret_and_excludes_default_reads() -> None:
@@ -1244,7 +1244,6 @@ def test_http_embedding_provider_uses_openai_compatible_endpoint(
         assert json.loads(request.data.decode("utf-8")) == {
             "model": "nomic-embed-text",
             "input": ["alpha", "beta"],
-            "dimensions": 3,
         }
         return FakeEmbeddingHTTPResponse(
             {
@@ -1373,6 +1372,72 @@ def test_embed_chunks_uses_provider_batch_limits_and_preserves_mapping() -> None
         [99.0, 2.0],
         [100.0, 1.0],
     ]
+
+
+def test_embed_chunks_recovers_from_provider_input_length_errors() -> None:
+    class LengthLimitedEmbedder:
+        dimension = 2
+        max_batch_size = 8
+
+        def __init__(self) -> None:
+            self.calls: list[list[str]] = []
+
+        def embed_texts(self, texts: list[str]) -> list[list[float]]:
+            self.calls.append(list(texts))
+            if any(len(text) > 12 for text in texts):
+                raise RuntimeError("Embedding endpoint returned HTTP 400: input too long")
+            return [[float(len(text)), float(index)] for index, text in enumerate(texts)]
+
+    embedder = LengthLimitedEmbedder()
+    metadata = StubMetadataStore()
+    conversation = {
+        "id": "11111111-2222-4333-8444-555555555555",
+        "metadata": {
+            "index_chunks": [
+                {
+                    "chunk_id": "chunk-0",
+                    "chunk_index": 0,
+                    "message_hash": "hash-0",
+                    "role": "user",
+                    "text": "alpha beta gamma delta",
+                    "index_state": "pending_index",
+                }
+            ]
+        },
+    }
+    chunks = [
+        {
+            "chunk_id": "chunk-0",
+            "chunk_index": 0,
+            "message_hash": "hash-0",
+            "role": "user",
+            "text": "alpha beta gamma delta",
+        }
+    ]
+    mvp_ingestion.configure_runtime(
+        runtime=mvp_ingestion.RuntimeDependencies(
+            embedding_provider=embedder,
+            metadata_store=metadata,
+            vector_store=StubVectorStore(),
+            health_state={"embedding": {"provider": "test", "model": "limited"}},
+            chunking_overlap_tokens=0,
+        )
+    )
+
+    embeddings = mvp_ingestion.embed_chunks(chunks, conversation=conversation)
+
+    assert embedder.calls == [
+        ["alpha beta gamma delta"],
+        ["alpha beta"],
+        ["gamma delta"],
+    ]
+    assert [chunk["text"] for chunk in chunks] == ["alpha beta", "gamma delta"]
+    assert [row["text"] for row in embeddings] == ["alpha beta", "gamma delta"]
+    assert [chunk["text"] for chunk in conversation["metadata"]["index_chunks"]] == [
+        "alpha beta",
+        "gamma delta",
+    ]
+    assert metadata.by_id[conversation["id"]] is conversation
 
 
 def test_embed_chunks_rejects_one_input_above_provider_byte_limit() -> None:
@@ -1605,6 +1670,37 @@ def test_token_chunking_splits_long_messages_with_overlap() -> None:
     assert {chunk[IndexChunkField.INDEX_STATE.value] for chunk in index_chunks} == {
         IndexState.INDEXED.value
     }
+
+
+def test_message_chunking_splits_long_messages_without_crossing_boundaries() -> None:
+    metadata, vectors = _configure_stubs(
+        chunking_strategy="message",
+        chunking_max_tokens=3,
+        chunking_overlap_tokens=1,
+    )
+    conversation = _valid_conversation()
+    conversation["messages"] = [
+        {"role": "user", "text": "alpha beta gamma delta epsilon"},
+        {"role": "assistant", "text": "zeta eta theta iota"},
+    ]
+
+    result = mvp_ingestion.ingest_messages(conversation)
+
+    assert result["embedded_chunks"] == 4
+    assert [row["text"] for row in vectors.rows] == [
+        "alpha beta gamma",
+        "gamma delta epsilon",
+        "zeta eta theta",
+        "theta iota",
+    ]
+    stored = metadata.by_id["d9fd4c95-9cb3-4fd5-b967-3027f8863210"]
+    index_chunks = stored["metadata"][MetadataField.INDEX_CHUNKS.value]
+    assert [chunk[IndexChunkField.ROLE.value] for chunk in index_chunks] == [
+        "user",
+        "user",
+        "assistant",
+        "assistant",
+    ]
 
 
 def test_token_chunking_append_continues_chunk_indexes() -> None:

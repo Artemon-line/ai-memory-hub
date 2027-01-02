@@ -1395,6 +1395,9 @@ by input count and serialized UTF-8 JSON input-array bytes. Ingestion processes
 the batches in source order and does not write any vectors until every batch
 succeeds. Reduce the limits for stricter provider quotas; increase them only
 within the validated configuration bounds supported by the remote endpoint.
+If a provider still rejects an input as too long, the hub retries that input with
+smaller windows using a bounded server-side recovery path. Other provider errors
+are returned normally, and recovery exhaustion produces an actionable failure.
 
 `metadata_schema_versions` means "this app build supports these metadata store
 schema versions." It is an array so future rolling migrations can temporarily
@@ -1402,10 +1405,11 @@ support old and new database layouts, for example `[1, 2]`. Version `1` is the
 first and current metadata schema version. Startup fails if the active metadata
 store reports a version outside this list.
 
-The default `chunking.strategy: message` keeps one chunk per normalized message.
-Set `chunking.strategy: token` to split long messages into token windows with
-`chunking.max_tokens` and `chunking.overlap_tokens`. Token chunking is opt-in and
-uses `tiktoken` when available, with a deterministic local heuristic fallback.
+The default `chunking.strategy: message` keeps message boundaries while splitting
+oversized messages into token windows with `chunking.max_tokens` and
+`chunking.overlap_tokens`. Set `chunking.strategy: token` for the same token
+windowing behavior explicitly. Chunking uses `tiktoken` when available, with a
+deterministic local heuristic fallback.
 
 Retrieval gathers dense vector, lexical, fact, and optional graph candidate
 lists, then combines their positions with reciprocal rank fusion. It never

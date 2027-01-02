@@ -179,7 +179,6 @@ class HttpEmbeddingProvider:
         payload = {
             "model": self.embedding_model,
             "input": texts,
-            "dimensions": self.dimension,
         }
         request = urllib.request.Request(
             f"{self.base_url}/embeddings",
@@ -616,6 +615,7 @@ _PayloadKey = TypeVar("_PayloadKey", bound=StrEnum)
 
 
 _RUNTIME: RuntimeDependencies | None = None
+_MAX_EMBEDDING_RECOVERY_DEPTH = 8
 _RUNTIME_OVERRIDE: ContextVar[RuntimeDependencies | None] = ContextVar(
     "amh_mvp_runtime_override", default=None
 )
@@ -1576,7 +1576,6 @@ def chunk_selected_messages(
         text = str(message["text"])
         token_windows = _message_token_windows(
             text,
-            strategy=runtime.chunking_strategy,
             max_tokens=runtime.chunking_max_tokens,
             overlap_tokens=runtime.chunking_overlap_tokens,
             encoding=runtime.tokenizer_encoding,
@@ -1604,13 +1603,10 @@ def chunk_selected_messages(
 def _message_token_windows(
     text: str,
     *,
-    strategy: str,
     max_tokens: int,
     overlap_tokens: int,
     encoding: str,
 ) -> list[str]:
-    if strategy == "message":
-        return [text]
     if overlap_tokens >= max_tokens:
         raise ValueError("chunking.overlap_tokens must be less than chunking.max_tokens")
     return split_token_windows(
@@ -1642,12 +1638,15 @@ def _attach_index_chunks(obj: dict[str, Any], chunks: list[dict[str, Any]]) -> N
 
 
 def embed_chunks(
-    chunks: list[dict[str, Any]], *, project_id: str | None = None, owner_id: str | None = None
+    chunks: list[dict[str, Any]],
+    *,
+    project_id: str | None = None,
+    owner_id: str | None = None,
+    conversation: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     runtime = _runtime()
-    texts = [str(chunk[IndexChunkField.TEXT.value]) for chunk in chunks]
     text_batches = _embedding_text_batches(
-        texts,
+        [str(chunk[IndexChunkField.TEXT.value]) for chunk in chunks],
         max_batch_size=getattr(runtime.embedding_provider, "max_batch_size", None),
         max_batch_input_bytes=getattr(
             runtime.embedding_provider, "max_batch_input_bytes", None
@@ -1664,12 +1663,12 @@ def embed_chunks(
         batch_count=len(text_batches),
     ):
         try:
-            vectors = []
-            for text_batch in text_batches:
-                batch_vectors = runtime.embedding_provider.embed_texts(text_batch)
-                if len(batch_vectors) != len(text_batch):
-                    raise ValueError("Embedding provider must return one vector per input")
-                vectors.extend(batch_vectors)
+            recovered_chunks, vectors = _embed_chunks_with_recovery(chunks, text_batches)
+            if recovered_chunks is not chunks:
+                chunks[:] = recovered_chunks
+                if conversation is not None:
+                    _set_index_chunks_state(conversation, chunks, IndexState.PENDING)
+                    _runtime().metadata_store.insert(conversation)
         except Exception as exc:
             metrics.increment(
                 "memory_embedding_failures_total",
@@ -1704,6 +1703,125 @@ def embed_chunks(
             }
         )
     return embeddings
+
+
+def _embed_chunks_with_recovery(
+    chunks: list[dict[str, Any]], text_batches: list[list[str]],
+) -> tuple[list[dict[str, Any]], list[list[float]]]:
+    recovered_chunks: list[dict[str, Any]] = []
+    vectors: list[list[float]] = []
+    chunk_offset = 0
+    for text_batch in text_batches:
+        batch_chunks = chunks[chunk_offset : chunk_offset + len(text_batch)]
+        batch_chunks, batch_vectors = _embed_batch_with_recovery(batch_chunks)
+        recovered_chunks.extend(batch_chunks)
+        vectors.extend(batch_vectors)
+        chunk_offset += len(text_batch)
+    if len(vectors) != len(recovered_chunks):
+        raise ValueError("Embedding provider must return one vector per chunk")
+    if len(recovered_chunks) == len(chunks):
+        return chunks, vectors
+    _renumber_recovered_chunks(recovered_chunks, chunks)
+    return recovered_chunks, vectors
+
+
+def _embed_batch_with_recovery(
+    chunks: list[dict[str, Any]], *, depth: int = 0
+) -> tuple[list[dict[str, Any]], list[list[float]]]:
+    runtime = _runtime()
+    texts = [str(chunk[IndexChunkField.TEXT.value]) for chunk in chunks]
+    try:
+        vectors = runtime.embedding_provider.embed_texts(texts)
+        if len(vectors) != len(texts):
+            raise ValueError("Embedding provider must return one vector per input")
+        return chunks, vectors
+    except Exception as exc:
+        if not _is_embedding_input_length_error(exc):
+            raise
+        if depth >= _MAX_EMBEDDING_RECOVERY_DEPTH:
+            raise RuntimeError(
+                "Embedding input remained too long after bounded server-side recovery"
+            ) from exc
+        if len(chunks) > 1:
+            recovered_chunks: list[dict[str, Any]] = []
+            recovered_vectors: list[list[float]] = []
+            for chunk in chunks:
+                split_chunks, split_vectors = _embed_batch_with_recovery(
+                    [chunk], depth=depth + 1
+                )
+                recovered_chunks.extend(split_chunks)
+                recovered_vectors.extend(split_vectors)
+            return recovered_chunks, recovered_vectors
+        split_chunks = _split_chunk_for_embedding_recovery(chunks[0], depth=depth)
+        if not split_chunks:
+            raise RuntimeError(
+                "Embedding input is too long to split for server-side recovery"
+            ) from exc
+        recovered_chunks: list[dict[str, Any]] = []
+        recovered_vectors: list[list[float]] = []
+        for split_chunk in split_chunks:
+            nested_chunks, nested_vectors = _embed_batch_with_recovery(
+                [split_chunk], depth=depth + 1
+            )
+            recovered_chunks.extend(nested_chunks)
+            recovered_vectors.extend(nested_vectors)
+        return recovered_chunks, recovered_vectors
+
+
+def _is_embedding_input_length_error(exc: Exception) -> bool:
+    message = str(exc).casefold()
+    markers = (
+        "input too long",
+        "input too large",
+        "context length",
+        "maximum context",
+        "max token",
+        "token limit",
+        "sequence length",
+        "too many tokens",
+    )
+    return any(marker in message for marker in markers)
+
+
+def _split_chunk_for_embedding_recovery(
+    chunk: dict[str, Any], *, depth: int
+) -> list[dict[str, Any]]:
+    runtime = _runtime()
+    text = str(chunk[IndexChunkField.TEXT.value])
+    token_count = count_tokens(text, runtime.tokenizer_encoding)
+    split_limit = max(1, (token_count + 1) // 2)
+    overlap = min(runtime.chunking_overlap_tokens, split_limit - 1)
+    windows = split_token_windows(
+        text,
+        max_tokens=split_limit,
+        overlap_tokens=overlap,
+        encoding=runtime.tokenizer_encoding,
+    )
+    if len(windows) <= 1:
+        return []
+    result: list[dict[str, Any]] = []
+    base_chunk_id = str(chunk[IndexChunkField.CHUNK_ID.value])
+    base_window_index = int(chunk.get(IndexChunkField.TOKEN_WINDOW_INDEX.value, 0))
+    for window_index, window in enumerate(windows):
+        recovered = dict(chunk)
+        recovered[IndexChunkField.TEXT.value] = window
+        recovered[IndexChunkField.TOKEN_WINDOW_INDEX.value] = base_window_index + window_index
+        if window_index:
+            recovered[IndexChunkField.CHUNK_ID.value] = (
+                f"{base_chunk_id}:recovery-{depth}-{window_index}"
+            )
+        result.append(recovered)
+    return result
+
+
+def _renumber_recovered_chunks(
+    recovered_chunks: list[dict[str, Any]], original_chunks: list[dict[str, Any]]
+) -> None:
+    if not recovered_chunks or not original_chunks:
+        return
+    start_index = int(original_chunks[0][IndexChunkField.CHUNK_INDEX.value])
+    for offset, chunk in enumerate(recovered_chunks):
+        chunk[IndexChunkField.CHUNK_INDEX.value] = start_index + offset
 
 
 def _embedding_text_batches(
@@ -2995,7 +3113,12 @@ def ingest_messages(
             break
 
         try:
-            embeddings = embed_chunks(chunks, project_id=effective_project_id, owner_id=owner_id)
+            embeddings = embed_chunks(
+                chunks,
+                project_id=effective_project_id,
+                owner_id=owner_id,
+                conversation=updated,
+            )
             store_vectors(str(updated["id"]), embeddings, replace=(start_index == 0))
             _mark_chunks_indexed(str(updated["id"]), chunks, updated)
         except Exception:
@@ -3072,7 +3195,12 @@ def ingest_messages(
 
     # 5. Embed and write vectors
     try:
-        embeddings = embed_chunks(chunks, project_id=effective_project_id, owner_id=owner_id)
+        embeddings = embed_chunks(
+            chunks,
+            project_id=effective_project_id,
+            owner_id=owner_id,
+            conversation=conversation_json,
+        )
         store_vectors(metadata_id, embeddings, replace=not inserted)
         _mark_chunks_indexed(metadata_id, chunks, conversation_json)
     except Exception:
@@ -3661,6 +3789,23 @@ def _set_index_chunks_state(
             if not chunk_id and chunk_index is not None and chunk_index in chunk_id_by_index:
                 chunk_id = chunk_id_by_index[chunk_index]
                 item[IndexChunkField.CHUNK_ID.value] = chunk_id
+            matching_chunk = next(
+                (
+                    chunk
+                    for chunk in chunks
+                    if str(chunk[IndexChunkField.CHUNK_ID.value]) == chunk_id
+                ),
+                None,
+            )
+            if matching_chunk is not None:
+                item[IndexChunkField.CHUNK_INDEX.value] = int(
+                    matching_chunk[IndexChunkField.CHUNK_INDEX.value]
+                )
+                item[IndexChunkField.MESSAGE_HASH.value] = str(
+                    matching_chunk[IndexChunkField.MESSAGE_HASH.value]
+                )
+                item[IndexChunkField.ROLE.value] = str(matching_chunk[IndexChunkField.ROLE.value])
+                item[IndexChunkField.TEXT.value] = str(matching_chunk[IndexChunkField.TEXT.value])
             item[IndexChunkField.INDEX_STATE.value] = state.value
             if chunk_id:
                 present_ids.add(chunk_id)
@@ -3725,6 +3870,7 @@ def reindex_stored_conversations(
                 chunks,
                 project_id=conversation_project_id,
                 owner_id=owner_id,
+                conversation=conversation,
             )
             store_vectors(memory_id, embeddings, replace=replace_existing)
             _mark_chunks_indexed(memory_id, chunks, conversation)
