@@ -3354,16 +3354,20 @@ the specialized internal retrieval implementations.</p>
 by input count and serialized UTF-8 JSON input-array bytes. Ingestion processes
 the batches in source order and does not write any vectors until every batch
 succeeds. Reduce the limits for stricter provider quotas; increase them only
-within the validated configuration bounds supported by the remote endpoint.</p>
+within the validated configuration bounds supported by the remote endpoint.
+If a provider still rejects an input as too long, the hub retries that input with
+smaller windows using a bounded server-side recovery path. Other provider errors
+are returned normally, and recovery exhaustion produces an actionable failure.</p>
 <p><code>metadata_schema_versions</code> means "this app build supports these metadata store
 schema versions." It is an array so future rolling migrations can temporarily
 support old and new database layouts, for example <code>[1, 2]</code>. Version <code>1</code> is the
 first and current metadata schema version. Startup fails if the active metadata
 store reports a version outside this list.</p>
-<p>The default <code>chunking.strategy: message</code> keeps one chunk per normalized message.
-Set <code>chunking.strategy: token</code> to split long messages into token windows with
-<code>chunking.max_tokens</code> and <code>chunking.overlap_tokens</code>. Token chunking is opt-in and
-uses <code>tiktoken</code> when available, with a deterministic local heuristic fallback.</p>
+<p>The default <code>chunking.strategy: message</code> keeps message boundaries while splitting
+oversized messages into token windows with <code>chunking.max_tokens</code> and
+<code>chunking.overlap_tokens</code>. Set <code>chunking.strategy: token</code> for the same token
+windowing behavior explicitly. Chunking uses <code>tiktoken</code> when available, with a
+deterministic local heuristic fallback.</p>
 <p>Retrieval gathers dense vector, lexical, fact, and optional graph candidate
 lists, then combines their positions with reciprocal rank fusion. It never
 subtracts lexical or metadata boosts from provider-specific raw vector scores.
