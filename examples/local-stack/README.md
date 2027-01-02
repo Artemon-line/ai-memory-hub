@@ -77,7 +77,9 @@ loopback; use `admin` / `admin` if you want to edit the local dashboard.
 The embeddings Compose overlay starts Ollama inside the stack and pulls the
 `nomic-embed-text` embedding model automatically. The model returns 768-element
 vectors, so keep `embedding_dimension: 768` when using this config. The model is
-stored in the `amh_ollama_data` volume and is reused on later starts.
+stored in the `amh_ollama_data` volume and is reused on later starts. The hub
+connects to Ollama by the Compose service name, so this path does not depend on
+Docker- or Podman-specific host gateway names.
 
 1. Generate a local OAuth config from the checked-in template:
 
@@ -125,22 +127,6 @@ https://YOUR-CUSTOM-DOMAIN.app/connect
 Keep the Compose port binding at `127.0.0.1:8000:8000`; your tunnel or reverse
 proxy should publish only the hub port, and Postgres should stay inside the
 Compose network.
-
-If Ollama already runs on the host, use a copy of the OAuth config with
-`embedding_endpoint.base_url` set to
-`http://host.docker.internal:11434/v1`. Add this mapping under the
-`ai-memory-hub` service in a local Compose override, run the base Compose file
-without `compose.embeddings.yaml`, and add this mapping when the runtime does
-not provide it automatically:
-
-```yaml
-services:
-  ai-memory-hub:
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-```
-
-The host daemon must provide `nomic-embed-text` and return 768-element vectors.
 
 Grafana, Jaeger, Prometheus, and the Postgres exporter are for local diagnostics
 only. Do not expose their ports through the public tunnel.
