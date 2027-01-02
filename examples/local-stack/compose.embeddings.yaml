@@ -1,0 +1,27 @@
+services:
+  ollama:
+    image: ollama/ollama:0.22.1@sha256:3ca37ec2b9cb6341b62554074205c616778fe98abcf9e4fc50361b79a07407ae
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        ollama serve & server_pid=$$!;
+        until ollama list >/dev/null 2>&1; do sleep 1; done;
+        ollama pull nomic-embed-text;
+        wait $$server_pid
+    volumes:
+      - amh_ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list | grep -q '^nomic-embed-text'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  ai-memory-hub:
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+volumes:
+  amh_ollama_data:

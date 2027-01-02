@@ -150,6 +150,9 @@ def test_containerfile_installs_project_after_copying_package() -> None:
 
 def test_local_stack_uses_oauth_containerfile() -> None:
     compose = Path("examples/local-stack/compose.yaml").read_text(encoding="utf-8")
+    embeddings_compose = Path(
+        "examples/local-stack/compose.embeddings.yaml"
+    ).read_text(encoding="utf-8")
     containerfile = Path("examples/local-stack/Containerfile.oauth").read_text(encoding="utf-8")
 
     assert "dockerfile: examples/local-stack/Containerfile.oauth" in compose
@@ -159,6 +162,11 @@ def test_local_stack_uses_oauth_containerfile() -> None:
     assert "AMH_SESSION_SECRET: ${AMH_SESSION_SECRET:-}" in compose
     assert "./${AMH_CONFIG_FILE:-config.yaml}:/app/config.yaml:ro,Z" in compose
     assert f"image: {PINNED_PGVECTOR_IMAGE}" in compose
+    assert "ollama/ollama:0.22.1@sha256:" in embeddings_compose
+    assert "amh_ollama_data:/root/.ollama" in embeddings_compose
+    assert "condition: service_healthy" in embeddings_compose
+    assert "ollama pull nomic-embed-text" in embeddings_compose
+    assert "host.docker.internal:host-gateway" not in compose
     assert "image: pgvector/pgvector:pg16\n" not in compose
     assert "127.0.0.1:5432:5432" not in compose
     assert "http://127.0.0.1:8000/ready" in compose
@@ -196,7 +204,7 @@ def test_local_stack_uses_oauth_containerfile() -> None:
     ).read_text(encoding="utf-8")
     assert "auth: oauth_resource_server" in oauth_config
     assert "embedding_model: nomic-embed-text" in oauth_config
-    assert "base_url: http://host.docker.internal:11434/v1" in oauth_config
+    assert "base_url: http://ollama:11434/v1" in oauth_config
 
 
 def test_local_stack_google_oauth_config_parses_after_public_url_substitution() -> None:
@@ -229,7 +237,7 @@ def test_local_stack_google_oauth_config_parses_after_public_url_substitution() 
     assert config.providers.embeddings == "http"
     assert config.providers.metadata_db == "postgres"
     assert config.providers.vector_db == "pgvector"
-    assert config.embedding_endpoint.base_url == "http://host.docker.internal:11434/v1"
+    assert config.embedding_endpoint.base_url == "http://ollama:11434/v1"
 
 
 def test_postgres_service_images_are_digest_pinned() -> None:
@@ -363,9 +371,9 @@ def test_container_smoke_retains_stopped_container_for_logs() -> None:
 def test_compose_example_smoke_exercises_default_and_oauth_configs() -> None:
     workflow = Path(".github/workflows/pipeline.yml").read_text(encoding="utf-8")
     ci_images = Path(".github/compose/ci-images.yml").read_text(encoding="utf-8")
+    compose = Path("examples/local-stack/compose.embeddings.yaml").read_text(encoding="utf-8")
 
     assert "name: Compose Example Smoke" in workflow
-    assert workflow.count('docker pull "$OLLAMA_IMAGE"') == 2
     assert "docker compose pull --ignore-buildable" in workflow
     assert workflow.count("docker compose up -d --build --pull never") == 2
     assert "docker compose config" in workflow
@@ -378,8 +386,9 @@ def test_compose_example_smoke_exercises_default_and_oauth_configs() -> None:
     assert 'example_dir="$(dirname "$COMPOSE_BASE_FILE")"' in workflow
     assert "PUBLIC_BASE_URL:" in workflow
     assert '"iss": "https://ci-token-issuer.example.test"' in workflow
-    assert "mirror.gcr.io/ollama/ollama:0.22.1@sha256:" in workflow
-    assert "docker exec ollama-compose-ci ollama pull nomic-embed-text" in workflow
+    assert "mirror.gcr.io/ollama/ollama:0.22.1@sha256:" in ci_images
+    assert "ollama pull nomic-embed-text" in compose
+    assert "host.docker.internal:11434" not in workflow
     assert "compose OAuth smoke phrase is blue-lantern" in workflow
     assert "Authorization: Bearer $CI_OAUTH_TOKEN" in workflow
     assert 'test "$unauth_status" = "401" -o "$unauth_status" = "403"' in workflow

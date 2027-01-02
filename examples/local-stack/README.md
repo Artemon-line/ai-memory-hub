@@ -6,8 +6,8 @@ in two modes:
 
 - **Local smoke**: deterministic local embeddings and no auth, bound to
   `127.0.0.1:8000`.
-- **Local server**: Ollama embeddings, Google OAuth, and a public HTTPS URL
-  for agents running on another machine.
+- **Local server**: Compose-managed Ollama embeddings, Google OAuth, and a
+  public HTTPS URL for agents running on another machine.
 
 ## Local Smoke
 
@@ -74,13 +74,14 @@ loopback; use `admin` / `admin` if you want to edit the local dashboard.
 
 ## Local Server With OAuth
 
-1. Start Ollama on the host running the hub and pull the embedding model:
+The embeddings Compose overlay starts Ollama inside the stack and pulls the
+`nomic-embed-text` embedding model automatically. The model returns 768-element
+vectors, so keep `embedding_dimension: 768` when using this config. The model is
+stored in the `amh_ollama_data` volume and is reused on later starts. The hub
+connects to Ollama by the Compose service name, so this path does not depend on
+Docker- or Podman-specific host gateway names.
 
-```bash
-ollama pull nomic-embed-text
-```
-
-2. Generate a local OAuth config from the checked-in template:
+1. Generate a local OAuth config from the checked-in template:
 
 ```bash
 export PUBLIC_BASE_URL="https://YOUR-CUSTOM-DOMAIN.app"
@@ -88,7 +89,7 @@ sed "s#https://YOUR-CUSTOM-DOMAIN.app#${PUBLIC_BASE_URL}#g" \
   config.oauth-public.yaml > config.oauth-local.yaml
 ```
 
-3. In Google Cloud Console, register the matching redirect URI:
+2. In Google Cloud Console, register the matching redirect URI:
 
 ```text
 https://YOUR-CUSTOM-DOMAIN.app/auth/google/callback
@@ -100,7 +101,7 @@ If the Connect page still shows `YOUR-CUSTOM-DOMAIN` after startup, stop and fix
 OAuth endpoints from the advertised public URL, so a stale placeholder sends
 registration and token flows to the wrong host.
 
-4. Export secrets and start Compose:
+3. Export secrets and start Compose:
 
 ```bash
 export GOOGLE_CLIENT_ID="your-google-client-id"
@@ -108,7 +109,7 @@ export GOOGLE_CLIENT_SECRET="your-google-client-secret"
 export AMH_OAUTH_JWT_SECRET="$(openssl rand -base64 48)"
 export AMH_SESSION_SECRET="$(openssl rand -base64 48)"
 export AMH_CONFIG_FILE=config.oauth-local.yaml
-docker compose up --build
+docker compose -f compose.yaml -f compose.embeddings.yaml up --build
 ```
 
 Remote agents should use:
