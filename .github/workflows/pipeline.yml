@@ -487,8 +487,6 @@ jobs:
     env:
       COMPOSE_BASE_FILE: examples/local-stack/compose.yaml
       COMPOSE_FILE: examples/local-stack/compose.yaml:.github/compose/ci-images.yml
-      OLLAMA_IMAGE: >-
-        mirror.gcr.io/ollama/ollama:0.22.1@sha256:3ca37ec2b9cb6341b62554074205c616778fe98abcf9e4fc50361b79a07407ae
 
     steps:
       - name: Checkout
@@ -547,33 +545,6 @@ jobs:
             | tee compose-default-search.json
           grep -q "amber-vector" compose-default-search.json
 
-      - name: Start pinned Ollama container
-        run: |
-          for attempt in 1 2 3; do
-            if docker pull "$OLLAMA_IMAGE"; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              exit 1
-            fi
-            sleep "$((attempt * 10))"
-          done
-          docker run -d \
-            --name ollama-compose-ci \
-            -p 11434:11434 \
-            "$OLLAMA_IMAGE"
-          for attempt in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:11434/api/version; then
-              exit 0
-            fi
-            sleep 2
-          done
-          docker logs ollama-compose-ci
-          exit 1
-
-      - name: Pull embedding model
-        run: docker exec ollama-compose-ci ollama pull nomic-embed-text
-
       - name: Smoke OAuth/Ollama local stack
         env:
           AMH_CONFIG_FILE: config.oauth-ci.yaml
@@ -587,6 +558,9 @@ jobs:
           AMH_SESSION_SECRET="$(openssl rand -hex 32)"
           export GOOGLE_CLIENT_SECRET
           GOOGLE_CLIENT_SECRET="$(openssl rand -hex 32)"
+          export COMPOSE_FILE
+          COMPOSE_FILE="${COMPOSE_BASE_FILE}:examples/local-stack/compose.embeddings.yaml"
+          COMPOSE_FILE="${COMPOSE_FILE}:.github/compose/ci-images.yml"
 
           cleanup() {
             docker compose logs ai-memory-hub postgres > compose-oauth.log 2>&1 || true
@@ -609,32 +583,6 @@ jobs:
             sleep 2
           done
           test "$ready" = "true"
-          embeddings_ready=false
-          for attempt in $(seq 1 30); do
-            if docker compose exec -T ai-memory-hub \
-              /app/.venv/bin/python - <<'PY'
-          import json
-          import urllib.request
-
-          request = urllib.request.Request(
-              "http://host.docker.internal:11434/v1/embeddings",
-              data=json.dumps(
-                  {"model": "nomic-embed-text", "input": "compose readiness"}
-              ).encode("utf-8"),
-              headers={"Content-Type": "application/json"},
-              method="POST",
-          )
-          with urllib.request.urlopen(request, timeout=10) as response:
-              if response.status >= 400:
-                  raise SystemExit(response.status)
-          PY
-            then
-              embeddings_ready=true
-              break
-            fi
-            sleep 2
-          done
-          test "$embeddings_ready" = "true"
           curl --max-time 5 -fsS http://127.0.0.1:8000/connect > compose-connect.html
           grep -q "ai-memory-hub" compose-connect.html
 
@@ -719,7 +667,3 @@ jobs:
             compose-connect.html
             compose-unauth.json
           if-no-files-found: ignore
-
-      - name: Stop Ollama
-        if: always()
-        run: docker rm -f ollama-compose-ci || true
