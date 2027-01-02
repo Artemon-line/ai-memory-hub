@@ -397,7 +397,7 @@ def test_ingest_messages_success() -> None:
     stored = metadata.by_id["d9fd4c95-9cb3-4fd5-b967-3027f8863210"]
     assert stored["messages"][0]["hash"].startswith("sha256:")
     assert stored["metadata"]["conversation_hash"].startswith("sha256:")
-    assert stored["metadata"]["updated_at"].startswith("2026-")
+    assert stored["metadata"]["updated_at"].startswith(f"{datetime.now(UTC).year}-")
 
 
 def test_ingest_messages_quarantines_secret_and_excludes_default_reads() -> None:
